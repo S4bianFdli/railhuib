@@ -1,7 +1,7 @@
 const modules = [
   { name: "Autentikasi & role", status: "Fondasi siap", done: true },
   { name: "Impor stasiun (unggah GeoJSON/CSV)", status: "Siap diuji", done: true },
-  { name: "Railway Map (OpenStreetMap)", status: "Phase 3c", done: false },
+  { name: "Peta stasiun (OpenStreetMap)", status: "Siap diuji", done: true },
   { name: "Database sarana", status: "Phase 4", done: false },
   { name: "GAPEKA Manager", status: "Phase 5", done: false },
   { name: "Simulasi berbasis jadwal", status: "Phase 6", done: false },
@@ -25,6 +25,7 @@ export default function Home() {
 
       <nav aria-label="Akses" className="flex gap-4 text-sm">
         <a href="/login" className="underline underline-offset-4">Masuk / Daftar</a>
+        <a href="/map" className="underline underline-offset-4">Peta stasiun</a>
         <a href="/admin/import/stations" className="underline underline-offset-4">Admin: impor stasiun</a>
       </nav>
 

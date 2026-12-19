@@ -76,7 +76,7 @@ Menyembunyikan tombol di frontend **bukan** mekanisme keamanan.
 
 1. ✅ Phase 1 — Audit (repo kosong, greenfield)
 2. ✅ Phase 2 — Foundation (auth, role, RLS, audit, PostGIS)
-3. ⏳ Phase 3 — Geographic Foundation: ✅ 3a skema+API stasiun · ✅ 3b impor stasiun (unggah GeoJSON/CSV) · 3c peta publik · 3d editor peta admin · 3e API jalur/konektivitas
+3. ⏳ Phase 3 — Geographic Foundation: ✅ 3a skema+API stasiun · ✅ 3b impor stasiun (unggah GeoJSON/CSV) · ✅ 3c peta publik (/map) · 3d editor peta admin · 3e API jalur/konektivitas
 4. Phase 4 — Database sarana · 5 — GAPEKA Manager · 6 — Animasi berbasis jadwal
 5. Phase 7 — Sensus · 8 — Information Inbox · 9 — Galeri & Komunitas · 10 — Bot WhatsApp · 11 — Pengujian akhir
 
@@ -104,3 +104,10 @@ dan memakai sumber data **TrackKA Master Stasiun** (lisensi perlu diverifikasi).
 - Stasiun tanpa koordinat diimpor dengan `geom` kosong (belum tampil di peta).
 - Kode yang dipakai lebih dari satu stasiun dalam file dibuang untuk semuanya; kode tak valid diabaikan.
 - Provinsi, daop/divre, status operasi disimpan; semua baris `unverified`.
+
+## Phase 3c — Peta publik (`/map`)
+
+- MapLibre + ubin raster OpenStreetMap (atribusi © OpenStreetMap contributors tampil di peta). Titik stasiun dari `GET /api/stations/geojson` (hanya yang berkoordinat), diklaster, popup memakai `textContent` (aman dari injeksi HTML).
+- Worker MapLibre disalin ke `public/maplibre/` oleh `scripts/copy-maplibre-worker.mjs` (jalan otomatis di postinstall/predev/prebuild; folder di-gitignore).
+- Penggunaan ubin publik tile.openstreetmap.org dibatasi kebijakan OSM; untuk trafik produksi pakai penyedia ubin sendiri/berbayar.
+- Teruji: render klaster/titik di Chromium dengan data tiruan. Belum teruji: data nyata dari DB dan klik popup.
