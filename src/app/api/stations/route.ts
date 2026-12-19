@@ -9,7 +9,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * GET /api/stations?q=&limit=&offset=  — publik.
+ * GET /api/stations?q=&coords=none|has&limit=&offset=  — publik.
  * Mengembalikan stasiun dengan latitude/longitude eksplisit. Stasiun yang
  * koordinatnya belum diketahui tetap tampil dengan latitude/longitude = null.
  */
@@ -26,6 +26,9 @@ export async function GET(request: NextRequest) {
     .order("name", { ascending: true })
     .range(offset, offset + limit - 1);
   if (q) query = query.ilike("name", `%${q}%`);
+  const coords = sp.get("coords");
+  if (coords === "none") query = query.is("latitude", null);
+  else if (coords === "has") query = query.not("latitude", "is", null);
 
   const { data, error, count } = await query;
   if (error) return dbErrorResponse(error);

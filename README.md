@@ -111,3 +111,10 @@ dan memakai sumber data **TrackKA Master Stasiun** (lisensi perlu diverifikasi).
 - Worker MapLibre disalin ke `public/maplibre/` oleh `scripts/copy-maplibre-worker.mjs` (jalan otomatis di postinstall/predev/prebuild; folder di-gitignore).
 - Penggunaan ubin publik tile.openstreetmap.org dibatasi kebijakan OSM; untuk trafik produksi pakai penyedia ubin sendiri/berbayar.
 - Teruji: render klaster/titik di Chromium dengan data tiruan. Belum teruji: data nyata dari DB dan klik popup.
+
+## Phase 3d — Editor stasiun admin (`/admin/stations`)
+
+- Khusus Admin. Daftar stasiun (default: tanpa koordinat), cari nama, klik peta atau geser penanda untuk menaruh titik, simpan lewat `PATCH /api/stations/[id]` (validasi server: batas Indonesia, hanya Admin; perubahan tercatat otomatis di riwayat dan audit).
+- Koordinat kandidat yang ditahan importer tampil sebagai penanda kuning; Admin harus menerapkannya sendiri setelah memeriksa. Opsi "terverifikasi" hanya bila dicentang.
+- `GET /api/stations` mendukung `coords=none|has`.
+- Teruji: UI di Chromium dengan API tiruan (klik peta, validasi, PATCH, kandidat). Belum teruji: terhadap DB nyata (perlu login admin).
