@@ -3,8 +3,8 @@
 Platform informasi perkeretaapian Indonesia dan komunitas Railfans.
 Next.js 16 · React 19 · TypeScript · Supabase (PostgreSQL, Auth, RLS, PostGIS).
 
-> **Status: Phase 2 (Foundation) selesai.** Fitur lain (peta, GAPEKA, sensus, bot WhatsApp)
-> belum dibuat. Lihat roadmap di bawah. Jangan menganggap fitur aktif sebelum terverifikasi.
+> **Status: Phase 2 selesai; Phase 3a (skema + API geografis) selesai.** Peta, impor data OSM,
+> GAPEKA, sensus, bot WhatsApp belum dibuat. Lihat roadmap di bawah. Jangan menganggap fitur aktif sebelum terverifikasi.
 
 ## Yang sudah ada
 
@@ -14,10 +14,17 @@ Next.js 16 · React 19 · TypeScript · Supabase (PostgreSQL, Auth, RLS, PostGIS
 | Role | Hanya `user`, `contributor`, `admin`. Akun baru otomatis `user`. Hanya admin yang boleh mengubah role | Diuji di level database |
 | Keamanan DB | RLS + grant kolom + trigger guard (admin terakhir) + audit otomatis perubahan role | Diuji; advisor keamanan Supabase bersih |
 | Backend | `proxy.ts` (refresh sesi), `lib/auth/rbac.ts` (`requireRole`), `GET /api/health`, `GET /api/me`, `PATCH /api/admin/users/[id]/role` | Build, type-check, lint lulus. Respons 401 tanpa login terverifikasi. Jalur login→database **belum diuji end-to-end** |
+| Geografis (DB) | `railway_stations` (Point 4326, ID publik `STA-0001`), `railway_tracks` (MultiLineString), `railway_track_nodes`, `railway_network_connections` (graf), `geographic_data_sources`, `geographic_import_batches`, `geographic_change_history`; GiST + trigram index | Diuji (22 skenario SQL, `supabase/tests/geographic.sql`) |
+| Geografis (API) | `GET/POST /api/stations`, `GET/PATCH /api/stations/[id]` (UUID atau `STA-xxxx`); POST menolak kandidat duplikat (409) kecuali `confirmNotDuplicate` | Build + 14 cek validasi lulus; **belum diuji lewat HTTP ke database** |
 | UI | Halaman beranda berisi status pengembangan | Build lulus |
 
-Yang **belum** ada: halaman login/daftar, Cloudflare R2, worker/antrean, semua modul
-Phase 3 ke atas, notifikasi, deployment ke Vercel.
+**Data geografis masih kosong.** Tidak ada stasiun, koordinat, atau geometri rel; semuanya harus
+diimpor dari sumber nyata (mis. OSM, ODbL) dengan sumber tercatat. Koordinat stasiun boleh `NULL`
+(= belum diketahui) dan konektivitas tanpa geometri berstatus `unresolved`; jangan diisi tebakan.
+Database menolak koordinat di luar Indonesia (mencegah lat/lng tertukar).
+
+Yang **belum** ada: halaman login/daftar, peta (MapLibre/OSM), impor OSM, editor peta admin,
+Cloudflare R2, worker/antrean, Phase 4 ke atas, notifikasi, deployment ke Vercel.
 
 ## Setup lokal
 
@@ -69,7 +76,7 @@ Menyembunyikan tombol di frontend **bukan** mekanisme keamanan.
 
 1. ✅ Phase 1 — Audit (repo kosong, greenfield)
 2. ✅ Phase 2 — Foundation (auth, role, RLS, audit, PostGIS)
-3. ⏳ Phase 3 — Geographic Foundation (stasiun, jalur rel, OSM, editor peta)
+3. ⏳ Phase 3 — Geographic Foundation: ✅ 3a skema+API stasiun · 3b impor OSM · 3c peta publik · 3d editor peta admin · 3e API jalur/konektivitas
 4. Phase 4 — Database sarana · 5 — GAPEKA Manager · 6 — Animasi berbasis jadwal
 5. Phase 7 — Sensus · 8 — Information Inbox · 9 — Galeri & Komunitas · 10 — Bot WhatsApp · 11 — Pengujian akhir
 
