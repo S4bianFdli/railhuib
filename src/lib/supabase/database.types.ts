@@ -241,6 +241,7 @@ export type Database = {
           daop_divre: string | null;
           geom: unknown;
           id: string;
+          import_batch_id: string | null;
           name: string;
           name_normalized: string | null;
           osm_element_id: number | null;
@@ -262,6 +263,7 @@ export type Database = {
           daop_divre?: string | null;
           geom?: unknown;
           id?: string;
+          import_batch_id?: string | null;
           name: string;
           name_normalized?: never;
           osm_element_id?: number | null;
@@ -282,6 +284,7 @@ export type Database = {
           daop_divre?: string | null;
           geom?: unknown;
           id?: string;
+          import_batch_id?: string | null;
           name?: string;
           name_normalized?: never;
           osm_element_id?: number | null;
@@ -443,6 +446,15 @@ export type Database = {
       };
     };
     Functions: {
+      import_stations: {
+        Args: {
+          p_batch_id?: string;
+          p_commit?: boolean;
+          p_rows: Json;
+          p_source_id: string;
+        };
+        Returns: Json;
+      };
       find_possible_duplicate_stations: {
         Args: {
           p_latitude?: number;

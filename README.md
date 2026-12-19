@@ -3,7 +3,7 @@
 Platform informasi perkeretaapian Indonesia dan komunitas Railfans.
 Next.js 16 · React 19 · TypeScript · Supabase (PostgreSQL, Auth, RLS, PostGIS).
 
-> **Status: Phase 2 selesai; Phase 3a (skema + API geografis) selesai.** Peta, impor data OSM,
+> **Status: Phase 2 selesai; Phase 3a (skema + API geografis) dan 3b (impor stasiun via unggah) selesai dan diuji di level DB/parser; alur HTTP→DB belum diuji end-to-end.** Peta, impor data OSM,
 > GAPEKA, sensus, bot WhatsApp belum dibuat. Lihat roadmap di bawah. Jangan menganggap fitur aktif sebelum terverifikasi.
 
 ## Yang sudah ada
@@ -76,7 +76,7 @@ Menyembunyikan tombol di frontend **bukan** mekanisme keamanan.
 
 1. ✅ Phase 1 — Audit (repo kosong, greenfield)
 2. ✅ Phase 2 — Foundation (auth, role, RLS, audit, PostGIS)
-3. ⏳ Phase 3 — Geographic Foundation: ✅ 3a skema+API stasiun · 3b impor OSM · 3c peta publik · 3d editor peta admin · 3e API jalur/konektivitas
+3. ⏳ Phase 3 — Geographic Foundation: ✅ 3a skema+API stasiun · ✅ 3b impor stasiun (unggah GeoJSON/CSV) · 3c peta publik · 3d editor peta admin · 3e API jalur/konektivitas
 4. Phase 4 — Database sarana · 5 — GAPEKA Manager · 6 — Animasi berbasis jadwal
 5. Phase 7 — Sensus · 8 — Information Inbox · 9 — Galeri & Komunitas · 10 — Bot WhatsApp · 11 — Pengujian akhir
 
@@ -84,3 +84,14 @@ Menyembunyikan tombol di frontend **bukan** mekanisme keamanan.
 
 Tidak ada koordinat, jadwal, atau geometri rel yang dikarang. Data yang belum tersedia ditandai
 `incomplete`/`unresolved`. Animasi GAPEKA adalah **simulasi berbasis jadwal**, bukan posisi GPS aktual.
+
+
+## Phase 3b — Impor stasiun
+
+- Halaman `/admin/import/stations` (khusus Admin; login di `/login`). Unggah GeoJSON (mis. ekspor Overpass Turbo) atau CSV (kolom wajib `name`, `latitude`, `longitude`).
+- Alur: **Pratinjau** (tanpa menulis) → **Impor**. Hanya baris `new` yang disisipkan; duplikat/konflik dilaporkan. Semua data impor berstatus `unverified` dengan sumber dan batch tercatat.
+- Batas file 4 MB (limit body Vercel ~4,5 MB), maks 20.000 baris, 1000 baris per panggilan RPC.
+- Tidak ada koordinat yang dikarang: tabel stasiun kosong sampai Admin mengunggah data.
+- Tes: `npm test` (41 cek parser/validasi) dan skrip SQL di `supabase/tests/` (berjalan lalu rollback).
+- Catatan: jika konfirmasi email Supabase Auth aktif, akun baru harus dikonfirmasi sebelum login.
+- Belum teruji: alur login → API → DB lewat HTTP (sandbox pengembangan tidak bisa menjangkau supabase.co). Uji lokal setelah menjadikan akun Anda Admin (lihat bagian bootstrap admin).
