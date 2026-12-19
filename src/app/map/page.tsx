@@ -11,7 +11,7 @@ export default function MapPage() {
         <div>
           <h1 className="text-base font-semibold">Peta stasiun</h1>
           <p className="text-xs text-zinc-500">
-            Data stasiun belum terverifikasi. Stasiun tanpa koordinat belum ditampilkan.
+            Data belum terverifikasi. Stasiun tanpa koordinat belum ditampilkan; garis putus-putus = potongan jalur dari OSM (belum lengkap), tampil mulai zoom sedang.
           </p>
         </div>
         <Link href="/" className="text-sm underline">Beranda</Link>

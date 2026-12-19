@@ -70,6 +70,43 @@ export function StationMap() {
         const res = await fetch("/api/stations/geojson", { signal: ctrl.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const fc = (await res.json()) as GeoJSON.FeatureCollection;
+        map.addSource("tracks", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        map.addLayer({
+          id: "tracks-line", type: "line", source: "tracks",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": "#374151",
+            "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 10, 2.5, 14, 4],
+            "line-dasharray": [2, 1],
+          },
+        });
+        let trackCtrl: AbortController | null = null;
+        const loadTracks = async () => {
+          const zoom = map.getZoom();
+          const src = map.getSource("tracks") as maplibregl.GeoJSONSource | undefined;
+          if (!src) return;
+          if (zoom < 6) {
+            src.setData({ type: "FeatureCollection", features: [] });
+            return;
+          }
+          trackCtrl?.abort();
+          trackCtrl = new AbortController();
+          const b = map.getBounds();
+          const tolerance = (360 / (256 * Math.pow(2, zoom))) * 1.5; // ~1,5 piksel dalam derajat
+          const qs = new URLSearchParams({
+            bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((n) => n.toFixed(5)).join(","),
+            tolerance: tolerance.toFixed(6),
+          });
+          try {
+            const r = await fetch(`/api/tracks/geojson?${qs}`, { signal: trackCtrl.signal });
+            if (r.ok) src.setData((await r.json()) as GeoJSON.FeatureCollection);
+          } catch {
+            /* dibatalkan atau gagal: jalur dibiarkan seperti sebelumnya */
+          }
+        };
+        map.on("moveend", loadTracks);
+        void loadTracks();
+
         map.addSource("stations", { type: "geojson", data: fc, cluster: true, clusterRadius: 45, clusterMaxZoom: 11 });
         map.addLayer({
           id: "clusters", type: "circle", source: "stations", filter: ["has", "point_count"],

@@ -22,11 +22,20 @@ const STATUS_LABEL: Record<string, string> = {
   exists_osm: "Sudah ada (OSM ID sama) — dilewati",
   code_conflict: "Kode sudah dipakai stasiun lain — dilewati",
   possible_duplicate: "Kemungkinan duplikat — perlu ditinjau, dilewati",
+  invalid_type: "Tipe jalur tidak dikenal — dilewati",
+  invalid_geometry: "Geometri tidak valid — dilewati",
+  out_of_bounds: "Di luar wilayah Indonesia — dilewati",
 };
 
 const fileKey = (f: File) => `${f.name}:${f.size}:${f.lastModified}`;
 
-export function StationImporter() {
+export function StationImporter({
+  endpoint = "/api/admin/imports/stations",
+  noun = "stasiun",
+}: {
+  endpoint?: string;
+  noun?: string;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<"preview" | "commit" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +50,7 @@ export function StationImporter() {
       const form = new FormData();
       form.set("file", file);
       form.set("mode", mode);
-      const res = await fetch("/api/admin/imports/stations", { method: "POST", body: form });
+      const res = await fetch(endpoint, { method: "POST", body: form });
       const json = (await res.json()) as Result & { error?: string };
       if (!res.ok && !json.db) {
         setError(json.error ?? "Permintaan gagal.");
@@ -64,7 +73,7 @@ export function StationImporter() {
   function commit() {
     if (!canCommit) return;
     const ok = window.confirm(
-      `Sisipkan ${newCount} stasiun baru dari "${file!.name}"? Semuanya berstatus "unverified". ` +
+      `Sisipkan ${newCount} ${noun} baru dari "${file!.name}"? Semuanya berstatus "unverified". ` +
         "Baris duplikat/konflik tidak akan disentuh.",
     );
     if (ok) void send("commit");
@@ -102,7 +111,7 @@ export function StationImporter() {
             disabled={!canCommit}
             className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-40"
           >
-            {busy === "commit" ? "Menyisipkan…" : `2. Impor ${newCount > 0 ? newCount + " stasiun baru" : ""}`}
+            {busy === "commit" ? "Menyisipkan…" : `2. Impor ${newCount > 0 ? newCount + " " + noun + " baru" : ""}`}
           </button>
         </div>
         <p className="text-xs text-zinc-500">

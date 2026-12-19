@@ -27,6 +27,7 @@ export default function Home() {
         <a href="/login" className="underline underline-offset-4">Masuk / Daftar</a>
         <a href="/map" className="underline underline-offset-4">Peta stasiun</a>
         <a href="/admin/stations" className="underline underline-offset-4">Admin: editor stasiun</a>
+        <a href="/admin/import/tracks" className="underline underline-offset-4">Admin: impor jalur</a>
         <a href="/admin/import/stations" className="underline underline-offset-4">Admin: impor stasiun</a>
       </nav>
 

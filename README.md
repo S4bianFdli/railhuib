@@ -76,7 +76,7 @@ Menyembunyikan tombol di frontend **bukan** mekanisme keamanan.
 
 1. ✅ Phase 1 — Audit (repo kosong, greenfield)
 2. ✅ Phase 2 — Foundation (auth, role, RLS, audit, PostGIS)
-3. ⏳ Phase 3 — Geographic Foundation: ✅ 3a skema+API stasiun · ✅ 3b impor stasiun (unggah GeoJSON/CSV) · ✅ 3c peta publik (/map) · 3d editor peta admin · 3e API jalur/konektivitas
+3. ⏳ Phase 3 — Geographic Foundation: ✅ 3a skema+API stasiun · ✅ 3b impor stasiun (unggah GeoJSON/CSV) · ✅ 3c peta publik (/map) · 3d editor peta admin · ✅ 3e jalur + konektivitas (dasar)
 4. Phase 4 — Database sarana · 5 — GAPEKA Manager · 6 — Animasi berbasis jadwal
 5. Phase 7 — Sensus · 8 — Information Inbox · 9 — Galeri & Komunitas · 10 — Bot WhatsApp · 11 — Pengujian akhir
 
@@ -118,3 +118,10 @@ dan memakai sumber data **TrackKA Master Stasiun** (lisensi perlu diverifikasi).
 - Koordinat kandidat yang ditahan importer tampil sebagai penanda kuning; Admin harus menerapkannya sendiri setelah memeriksa. Opsi "terverifikasi" hanya bila dicentang.
 - `GET /api/stations` mendukung `coords=none|has`.
 - Teruji: UI di Chromium dengan API tiruan (klik peta, validasi, PATCH, kandidat). Belum teruji: terhadap DB nyata (perlu login admin).
+
+## Phase 3e — Jalur dan konektivitas
+
+- **Impor jalur** `/admin/import/tracks` (Admin): GeoJSON LineString/MultiLineString dari OSM (`railway=rail|narrow_gauge|light_rail|subway`; abandoned/disused ditolak). Tiap way diimpor apa adanya sebagai potongan `incomplete` + `unverified`; idempoten per OSM way ID; maks 4 MB per file (pecah per wilayah).
+- **Peta**: potongan jalur tampil mulai zoom 6 (garis putus-putus), diambil per kotak pandang dan disederhanakan (`GET /api/tracks/geojson?bbox=…`, maks 3000 fitur).
+- **Konektivitas**: `GET /api/connections[?station=STA-0001]` (publik), `POST /api/connections` dan `DELETE /api/connections/[id]` (Admin). Hubungan tak berarah; tanpa `trackId` berstatus `unresolved`. **Tidak diturunkan otomatis** dari geometri — Admin yang menetapkan (belum ada UI-nya).
+- Tes: `npm test` (parser jalur 16 cek) + `supabase/tests/track_import.sql`. Belum teruji end-to-end terhadap DB lewat HTTP.

@@ -421,6 +421,21 @@ export type Database = {
       };
     };
     Views: {
+      railway_connections_public: {
+        Row: {
+          created_at: string | null;
+          from_station: string | null;
+          geometry_status: GeometryStatus | null;
+          id: string | null;
+          line_type: string | null;
+          source_reference: string | null;
+          to_station: string | null;
+          track_id: string | null;
+          verification_status: VerificationStatus | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       railway_stations_public: {
         Row: {
           alt_names: string[] | null;
@@ -446,6 +461,25 @@ export type Database = {
       };
     };
     Functions: {
+      import_tracks: {
+        Args: {
+          p_batch_id?: string;
+          p_commit?: boolean;
+          p_rows: Json;
+          p_source_id: string;
+        };
+        Returns: Json;
+      };
+      tracks_geojson: {
+        Args: {
+          p_max_lat: number;
+          p_max_lng: number;
+          p_min_lat: number;
+          p_min_lng: number;
+          p_tolerance?: number;
+        };
+        Returns: Json;
+      };
       import_stations: {
         Args: {
           p_batch_id?: string;
