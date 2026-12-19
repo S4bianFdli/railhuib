@@ -11,7 +11,7 @@ type Result = {
   totalInput: number;
   valid: number;
   rejected: { total: number; byReason: Record<string, number>; samples: { index: number; reason: string }[] };
-  warnings: { invalidCodes: number };
+  warnings: { invalidCodes: number; duplicateCodesDropped?: number; withoutCoordinates?: number; coordinatesWithheld?: number };
   batchId?: string | null;
   db: { counts: Record<string, number>; details: Detail[]; inserted: number };
   error?: string;
@@ -171,6 +171,15 @@ function ResultPanel({ result }: { result: Result }) {
           )}
         </div>
       )}
+
+      {(result.warnings.duplicateCodesDropped || result.warnings.withoutCoordinates || result.warnings.coordinatesWithheld) ? (
+        <ul className="list-disc pl-5 text-xs text-amber-700 dark:text-amber-400">
+          {result.warnings.withoutCoordinates ? <li>{result.warnings.withoutCoordinates} stasiun diimpor tanpa koordinat (tidak tampil di peta sampai diisi dan diverifikasi).</li> : null}
+          {result.warnings.coordinatesWithheld ? <li>{result.warnings.coordinatesWithheld} koordinat kandidat tidak dipakai karena kecocokan belum pasti; kandidat dicatat di referensi sumber.</li> : null}
+          {result.warnings.duplicateCodesDropped ? <li>{result.warnings.duplicateCodesDropped} kode dibuang karena dipakai lebih dari satu stasiun di file.</li> : null}
+          {result.warnings.invalidCodes > 0 ? <li>{result.warnings.invalidCodes} kode tidak valid diabaikan.</li> : null}
+        </ul>
+      ) : null}
 
       {result.db.details.length > 0 && (
         <div>

@@ -30,7 +30,7 @@ ok("geojson: tram_stop ditolak", reasons.includes("bukan stasiun (railway=tram_s
 ok("geojson: tanpa nama ditolak", reasons.includes("tanpa nama"));
 ok("geojson: luar Indonesia + lat/lng tertukar ditolak", g.rejected.filter((r) => r.reason === "koordinat di luar Indonesia").length === 2);
 const poly = g.rows.find((r) => r.name === "Stasiun Poligon");
-ok("geojson: poligon -> titik tengah & ditandai perkiraan", !!poly && Math.abs(poly.lat - -6.08) < 0.2 && poly.source_reference.includes("perkiraan"));
+ok("geojson: poligon -> titik tengah & ditandai perkiraan", !!poly && Math.abs(poly.lat! - -6.08) < 0.2 && poly.source_reference.includes("perkiraan"));
 ok("geojson: LineString ditolak", reasons.includes("geometri bukan titik/poligon"));
 ok("geojson: duplikat OSM ID dalam file ditolak", reasons.includes("duplikat dalam file (OSM ID sama)"));
 ok("geojson: nama+lokasi sama (tanpa osm id) ditolak", reasons.includes("duplikat dalam file (nama & lokasi sama)"));

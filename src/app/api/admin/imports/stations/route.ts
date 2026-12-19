@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
     if (!UUID_RE.test(sourceParam)) return Response.json({ error: "sourceId tidak valid." }, { status: 400 });
     sourceQuery = sourceQuery.eq("id", sourceParam);
   } else {
-    sourceQuery = sourceQuery.eq("name", "OpenStreetMap");
+    sourceQuery = sourceQuery.eq("name", parsed.format === "trackka" ? "TrackKA Master Stasiun" : "OpenStreetMap");
   }
   const { data: source, error: srcErr } = await sourceQuery.maybeSingle();
   if (srcErr) return Response.json({ error: "Gagal membaca sumber data." }, { status: 500 });

@@ -95,3 +95,12 @@ Tidak ada koordinat, jadwal, atau geometri rel yang dikarang. Data yang belum te
 - Tes: `npm test` (41 cek parser/validasi) dan skrip SQL di `supabase/tests/` (berjalan lalu rollback).
 - Catatan: jika konfirmasi email Supabase Auth aktif, akun baru harus dikonfirmasi sebelum login.
 - Belum teruji: alur login → API → DB lewat HTTP (sandbox pengembangan tidak bisa menjangkau supabase.co). Uji lokal setelah menjadikan akun Anda Admin (lihat bagian bootstrap admin).
+
+### Format "TrackKA Master Stasiun" (JSON)
+
+Importer mengenali berkas `{ nama_dataset, data: [{ id, nama_stasiun, kode_stasiun, provinsi, daop_divre, status_operasi, ... }] }`
+dan memakai sumber data **TrackKA Master Stasiun** (lisensi perlu diverifikasi). Kebijakan:
+- Koordinat dipakai hanya bila `status_koordinat = cocok_nama_tepat`; kandidat lain dicatat di referensi sumber, titik tidak dibuat.
+- Stasiun tanpa koordinat diimpor dengan `geom` kosong (belum tampil di peta).
+- Kode yang dipakai lebih dari satu stasiun dalam file dibuang untuk semuanya; kode tak valid diabaikan.
+- Provinsi, daop/divre, status operasi disimpan; semua baris `unverified`.

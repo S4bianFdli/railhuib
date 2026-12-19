@@ -1,4 +1,5 @@
 import { ID_BOUNDS } from "@/lib/geo/stations";
+import { looksLikeTrackka, parseTrackkaMaster } from "@/lib/geo/import-trackka";
 
 /** Baris yang lolos validasi dan siap dikirim ke fungsi database import_stations. */
 export type ImportRow = {
@@ -6,21 +7,24 @@ export type ImportRow = {
   name: string;
   alt_names: string[];
   code: string | null;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   osm_type: "node" | "way" | "relation" | null;
   osm_id: number | null;
   source_reference: string;
+  province?: string | null;
+  daop_divre?: string | null;
+  status?: string | null;
 };
 
 export type Rejected = { index: number; reason: string };
 
 export type ParseResult = {
-  format: "geojson" | "csv";
+  format: "geojson" | "csv" | "trackka";
   totalInput: number;
   rows: ImportRow[];
   rejected: Rejected[];
-  warnings: { invalidCodes: number };
+  warnings: { invalidCodes: number; duplicateCodesDropped?: number; withoutCoordinates?: number; coordinatesWithheld?: number };
 };
 
 export const MAX_ROWS = 20000;
@@ -134,7 +138,10 @@ function finalize(
   for (const { index, row } of candidates) {
     const osmKey = row.osm_type && row.osm_id ? `${row.osm_type}/${row.osm_id}` : null;
     const nn = row.name.toLowerCase().replace(/^(stasiun|halte)\s+/, "");
-    const cell = `${nn}|${Math.round(row.lat * 500)}|${Math.round(row.lng * 500)}`;
+    const cell =
+      row.lat !== null && row.lng !== null
+        ? `${nn}|${Math.round(row.lat * 500)}|${Math.round(row.lng * 500)}`
+        : `${nn}|tanpa-koordinat|${index}`;
     if (osmKey && seenOsm.has(osmKey)) { rejected.push({ index, reason: "duplikat dalam file (OSM ID sama)" }); continue; }
     if (row.code && seenCode.has(row.code)) { rejected.push({ index, reason: "duplikat dalam file (kode sama)" }); continue; }
     if (seenCell.has(cell)) { rejected.push({ index, reason: "duplikat dalam file (nama & lokasi sama)" }); continue; }
@@ -317,6 +324,7 @@ export class ImportError extends Error {}
 
 export function parseStationFile(text: string, fileName: string): ParseResult {
   const lower = fileName.toLowerCase();
+  if (lower.endsWith(".json") && looksLikeTrackka(text)) return parseTrackkaMaster(text);
   if (lower.endsWith(".csv")) return parseCsv(text, fileName);
   if (lower.endsWith(".geojson") || lower.endsWith(".json")) return parseGeoJson(text, fileName);
   throw new ImportError("Format file harus .geojson, .json, atau .csv.");
