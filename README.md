@@ -179,3 +179,7 @@ Unggah `gapeka-part-01.json` ke `POST /api/admin/gapeka/versions` sebagai Admin.
 **Tidak ada di sumber:** hari operasi (diperlakukan "setiap hari", dinyatakan di catatan versi, belum diverifikasi) dan wilayah. 375 KA tidak punya kategori yang terbaca.
 
 **Pencocokan stasiun:** lewat kode (`code:TES`) yang harus unik di database, lalu nama sumber diperiksa dengan nama/nama alternatif di database (`src/lib/gapeka/station-match.ts`). Kode yang tidak ada, ganda, atau namanya jelas beda (mis. `JIS`: Jakarta International Stadium ≠ Jetis) **tidak dicocokkan**; KA yang memakainya tidak diimpor dan dicatat sebagai galat impor (versi tidak bisa diaktifkan). Dengan file master TrackKA saja, 435 dari 466 kode cocok, sehingga hanya 625 dari 2.089 KA yang lolos (simulasi lokal, belum lewat database). Kode yang perlu dilengkapi/diperbaiki ada di `report`/respons API (`rejected.unresolvedStations`).
+
+### Halaman admin GAPEKA (`/admin/gapeka`)
+
+Admin dapat mengunggah dokumen `railhub-gapeka/1`, melihat ringkasan (diimpor / ditolak / stasiun belum cocok), daftar versi, detail galat validasi, validasi ulang, aktivasi, rollback dan hapus draft. Diuji di Chromium dengan API ditiru (unggah berkas 2,3 MB nyata, detail, aktivasi; tanpa galat halaman). **Belum diuji** terhadap database/login nyata.
