@@ -133,3 +133,11 @@ dan memakai sumber data **TrackKA Master Stasiun** (lisensi perlu diverifikasi).
 - API: `GET/POST /api/{locomotives,rolling-stock,liveries,formations}`, `GET/PATCH/DELETE .../[id]` (ID UUID atau ID publik), `GET/PUT /api/formations/[id]/units` (PUT atomik). Baca publik, tulis hanya Admin; relasi memakai ID publik.
 - UI: `/database` (cari, filter, detail). Belum ada UI penulisan/impor untuk Admin, dan foto (menunggu modul galeri + R2).
 - Tes: `supabase/tests/railway_database.sql` (9 skenario) dan `npm test` (15 cek skema API). Belum teruji lewat HTTP terhadap DB nyata.
+
+## Menu peta (`/map`) dan rencana CCTV
+
+- Panel menu bergaya referensi "Peta kereta se-Indonesia": tab **Kereta** / **Stasiun**, baris pintasan (Stasiun dekat, Lokomotif, Perlintasan, CCTV, Galeri). Di ponsel berupa lembar bawah, di desktop panel kiri.
+- Tab Stasiun: pencarian nama/kode dan **Stasiun dekat** (lokasi dibaca di peramban hanya setelah diklik dan izin diberikan; tidak dikirim ke server).
+- Tab Kereta: belum ada kereta sampai GAPEKA aktif (Phase 5–6). Kelak berupa **Schedule-Based Simulation**; tidak ada fitur "Live GPS" karena tidak ada sumber GPS (spesifikasi melarang menyebut posisi simulasi sebagai GPS).
+- Perlintasan, CCTV, Galeri: pintasan nonaktif ("Segera").
+- **CCTV Dishub — belum dibangun, menunggu keputusan sumber.** Rencana: tabel `cctv_cameras` (nama, titik koordinat, penyedia/Dishub mana, URL halaman resmi, URL aliran bila ada, bukti izin/lisensi, status), diisi Admin, ditautkan ke stasiun/perlintasan terdekat, tampil sebagai lapisan peta. Prasyarat: Dishub mana (kota/provinsi), apakah ada API/izin resmi atau hanya halaman web publik. Tanpa izin penyedia, aplikasi hanya menautkan ke halaman resminya (tidak menyematkan atau mengambil ulang aliran video, tidak scraping).

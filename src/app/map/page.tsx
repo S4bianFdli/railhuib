@@ -9,7 +9,7 @@ export default function MapPage() {
     <main className="flex h-screen w-full flex-col">
       <header className="flex items-center justify-between gap-4 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
         <div>
-          <h1 className="text-base font-semibold">Peta stasiun</h1>
+          <h1 className="text-base font-semibold">Peta RailHub</h1>
           <p className="text-xs text-zinc-500">
             Data belum terverifikasi. Stasiun tanpa koordinat belum ditampilkan; garis putus-putus = potongan jalur dari OSM (belum lengkap), tampil mulai zoom sedang.
           </p>

@@ -2,7 +2,8 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MapPanel, type StationItem } from "./map-panel";
 
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
@@ -36,6 +37,8 @@ function popupNode(p: Props): HTMLElement {
 
 export function StationMap() {
   const container = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const [stations, setStations] = useState<StationItem[]>([]);
   const [state, setState] = useState<{ phase: "loading" | "ready" | "error"; count: number; message?: string }>({
     phase: "loading",
     count: 0,
@@ -63,6 +66,7 @@ export function StationMap() {
       maxBounds: [[85, -20], [150, 15]],
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    mapRef.current = map;
 
     const ctrl = new AbortController();
     map.on("load", async () => {
@@ -146,6 +150,13 @@ export function StationMap() {
           map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
           map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
         }
+        setStations(
+          fc.features.map((f) => {
+            const p = f.properties as Props;
+            const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;
+            return { id: String(p.id), name: String(p.name ?? ""), code: p.code ?? null, province: p.province ?? null, lng, lat, props: p };
+          }),
+        );
         setState({ phase: "ready", count: fc.features.length });
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
@@ -155,8 +166,16 @@ export function StationMap() {
 
     return () => {
       ctrl.abort();
+      mapRef.current = null;
       map.remove();
     };
+  }, []);
+
+  const openStation = useCallback((s: StationItem) => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.flyTo({ center: [s.lng, s.lat], zoom: Math.max(map.getZoom(), 13) });
+    new maplibregl.Popup({ offset: 10 }).setLngLat([s.lng, s.lat]).setDOMContent(popupNode(s.props)).addTo(map);
   }, []);
 
   return (
@@ -164,11 +183,7 @@ export function StationMap() {
       <div className="absolute inset-0">
         <div ref={container} className="h-full w-full" />
       </div>
-      <div className="pointer-events-none absolute left-3 top-3 rounded bg-white/90 px-3 py-1.5 text-xs text-zinc-800 shadow">
-        {state.phase === "loading" && "Memuat stasiun…"}
-        {state.phase === "ready" && `${state.count} stasiun berkoordinat`}
-        {state.phase === "error" && state.message}
-      </div>
+      <MapPanel phase={state.phase} stations={stations} onSelect={openStation} />
     </div>
   );
 }
