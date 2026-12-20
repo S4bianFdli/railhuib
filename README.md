@@ -183,3 +183,15 @@ Unggah `gapeka-part-01.json` ke `POST /api/admin/gapeka/versions` sebagai Admin.
 ### Halaman admin GAPEKA (`/admin/gapeka`)
 
 Admin dapat mengunggah dokumen `railhub-gapeka/1`, melihat ringkasan (diimpor / ditolak / stasiun belum cocok), daftar versi, detail galat validasi, validasi ulang, aktivasi, rollback dan hapus draft. Diuji di Chromium dengan API ditiru (unggah berkas 2,3 MB nyata, detail, aktivasi; tanpa galat halaman). **Belum diuji** terhadap database/login nyata.
+
+## Fase 6a — Schedule-Based Simulation (simulasi berbasis jadwal)
+
+Posisi kereta di peta **dihitung dari jadwal GAPEKA aktif**, bukan GPS. Waktu memakai WIB (Asia/Jakarta); dataset Jawa seluruhnya WIB.
+
+- DB: `gapeka_running_trips(p_now_s, p_dow)` (migrasi `…070000`, tes `supabase/tests/gapeka_running.sql`: 6 skenario lulus, termasuk KA lewat tengah malam dan hari operasi). API publik `GET /api/gapeka/running?s=&d=`.
+- `src/lib/sim/position.ts`: keadaan kereta (di stasiun / di antara dua stasiun + fraksi) dari waktu; perhentian tanpa waktu dilewati.
+- `src/lib/sim/route.ts`: graf dari potongan jalur, stasiun ditempelkan ke ruas terdekat (≤400 m), lintasan terpendek dengan pemeriksaan kewajaran (≤2,5× jarak lurus). **Tidak ada garis lurus pengganti**: bila stasiun tanpa koordinat, jauh dari jalur, jalur tidak tersambung, atau lintasan terlalu memutar, kereta **tidak digambar** dan dihitung sebagai "belum dapat digambar".
+- Peta: kereta tampil mulai zoom 8 (maks 250 penanda), jalur dimuat per kotak pandang. Tab Kereta menampilkan jumlah kereta berjalan / tampak / belum dapat digambar.
+- Tes: `scripts/tests/sim.test.ts` (18) + uji Chromium dengan API tiruan (KA dengan rute digambar & bergerak; KA tanpa rute / tanpa koordinat tidak digambar; KA selesai tidak tampil).
+
+**Batas yang diketahui / belum diuji:** belum dicoba dengan jalur OSM nyata (kualitas sambungan potongan jalur menentukan berapa KA yang bisa digambar); potongan jalur dibatasi 3.000 fitur per permintaan sehingga tampilan luas tidak lengkap; pencarian ruas bersifat linear (cukup untuk kotak pandang, belum dioptimalkan); hasil rute belum disimpan (tahap berikutnya: cache segmen terpetakan + peninjauan admin). Catatan lama: lapisan teks pada peta (`cluster-count`) memakai `text-field` tanpa sumber `glyphs` pada gaya peta; perlu diperiksa di peramban nyata dan kemungkinan memerlukan server font.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { SimStatus } from "./sim-controller";
 
 type Active = { name: string; gapeka_label: string | null; effective_from: string; tripCount: number } | null;
 type Trip = {
@@ -12,7 +13,7 @@ type Trip = {
 };
 
 /** Daftar jadwal kereta dari dataset GAPEKA aktif. Ini jadwal, bukan posisi GPS. */
-export default function TrainTab() {
+export default function TrainTab({ sim }: { sim: SimStatus }) {
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [active, setActive] = useState<Active>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -57,6 +58,19 @@ export default function TrainTab() {
       <p className="text-xs text-zinc-400">
         {active.gapeka_label ?? active.name} · {active.tripCount} perjalanan · jadwal, bukan posisi GPS
       </p>
+      <div className="rounded-lg bg-zinc-800 p-2 text-xs text-zinc-300" role="status">
+        <p className="font-medium text-zinc-100">Simulasi berbasis jadwal</p>
+        {sim.phase === "zoom_in" && <p>Perbesar peta (zoom ≥ 8) untuk melihat kereta. {sim.running} KA berjalan menurut jadwal sekarang.</p>}
+        {sim.phase === "none_running" && <p>Tidak ada KA yang berjalan menurut jadwal pada jam ini.</p>}
+        {sim.phase === "error" && <p className="text-red-300">Gagal memuat kereta yang berjalan.</p>}
+        {sim.phase === "running" && (
+          <p>
+            {sim.running} KA berjalan menurut jadwal; {sim.shown} tampak di layar.
+            {sim.unresolved > 0 && ` ${sim.unresolved} belum dapat digambar: rute atau koordinat stasiunnya belum tersedia (tidak ditebak).`}
+          </p>
+        )}
+        <p className="mt-1 text-zinc-400">Posisi dihitung dari jadwal dan jalur yang ada, bukan GPS. Waktu WIB.</p>
+      </div>
       <input
         value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor atau nama KA…" aria-label="Cari kereta"
         className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm placeholder:text-zinc-500"

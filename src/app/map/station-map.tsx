@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MapPanel, type StationItem } from "./map-panel";
+import { SimController, type SimStatus } from "./sim-controller";
 
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
@@ -44,6 +45,8 @@ export function StationMap() {
     count: 0,
   });
 
+  const [sim, setSim] = useState<SimStatus>({ phase: "idle", running: 0, shown: 0, unresolved: 0 });
+
   useEffect(() => {
     if (!container.current) return;
     const map = new maplibregl.Map({
@@ -69,6 +72,7 @@ export function StationMap() {
     mapRef.current = map;
 
     const ctrl = new AbortController();
+    const simCtl = new SimController(map, setSim);
     map.on("load", async () => {
       try {
         const res = await fetch("/api/stations/geojson", { signal: ctrl.signal });
@@ -158,6 +162,7 @@ export function StationMap() {
           }),
         );
         setState({ phase: "ready", count: fc.features.length });
+        simCtl.start();
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
         setState({ phase: "error", count: 0, message: "Gagal memuat data stasiun." });
@@ -166,6 +171,7 @@ export function StationMap() {
 
     return () => {
       ctrl.abort();
+      simCtl.stop();
       mapRef.current = null;
       map.remove();
     };
@@ -183,7 +189,7 @@ export function StationMap() {
       <div className="absolute inset-0">
         <div ref={container} className="h-full w-full" />
       </div>
-      <MapPanel phase={state.phase} stations={stations} onSelect={openStation} />
+      <MapPanel phase={state.phase} stations={stations} onSelect={openStation} sim={sim} />
     </div>
   );
 }
