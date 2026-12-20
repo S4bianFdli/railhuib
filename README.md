@@ -141,3 +141,22 @@ dan memakai sumber data **TrackKA Master Stasiun** (lisensi perlu diverifikasi).
 - Tab Kereta: belum ada kereta sampai GAPEKA aktif (Phase 5–6). Kelak berupa **Schedule-Based Simulation**; tidak ada fitur "Live GPS" karena tidak ada sumber GPS (spesifikasi melarang menyebut posisi simulasi sebagai GPS).
 - Perlintasan, CCTV, Galeri: pintasan nonaktif ("Segera").
 - **CCTV Dishub — belum dibangun, menunggu keputusan sumber.** Rencana: tabel `cctv_cameras` (nama, titik koordinat, penyedia/Dishub mana, URL halaman resmi, URL aliran bila ada, bukti izin/lisensi, status), diisi Admin, ditautkan ke stasiun/perlintasan terdekat, tampil sebagai lapisan peta. Prasyarat: Dishub mana (kota/provinsi), apakah ada API/izin resmi atau hanya halaman web publik. Tanpa izin penyedia, aplikasi hanya menautkan ke halaman resminya (tidak menyematkan atau mengambil ulang aliran video, tidak scraping).
+
+## Fase 5a — Inti GAPEKA (dataset berversi, aktivasi atomik)
+
+GAPEKA adalah **data jadwal**, bukan sumber koordinat GPS. Animasi di masa depan disebut *Schedule-Based Simulation*.
+
+**Alur (Admin):**
+1. `POST /api/admin/gapeka/versions` dengan dokumen JSON `railhub-gapeka/1` (maks 4 MB) → membuat versi **draft**, manifest cakupan, mengimpor perjalanan, lalu memvalidasi. Perjalanan dengan stasiun tak dikenal **tidak diimpor** dan dicatat sebagai galat impor (versi tidak bisa aktif sebelum diperbaiki).
+2. `GET /api/admin/gapeka/versions[/id]` — lihat versi, manifest, laporan validasi.
+3. `POST …/[id]/validate` — validasi ulang.
+4. `POST …/[id]/activate {note?}` — satu transaksi: versi lama diarsipkan, penunjuk aktif berpindah. Versi arsip dapat diaktifkan lagi (rollback). Versi dengan galat validasi ditolak.
+5. `DELETE …/[id]` — hanya draft.
+
+Mode `partial` menyalin perjalanan di luar cakupan dari versi aktif. Versi aktif/arsip tidak dapat diubah.
+
+**Publik (hanya dataset aktif):** `GET /api/gapeka/active`, `GET /api/gapeka/trips?q=&station=STA-xxxx&limit=&offset=`, `GET /api/gapeka/trips/[id]`. Tab Kereta di `/map` memakainya.
+
+**Format `railhub-gapeka/1`:** `version{name,gapekaLabel,mode,effectiveFrom,effectiveUntil,notes}`, `coverage[{type:region|category,value,required}]`, `trips[{trainNumber,trainName,serviceType,category,region,days:"daily"|[mon..sun],validFrom,validUntil,sourceRef,stops[{station:"STA-0001",arrive:"HH:MM[:SS][+1]",depart}]}]`. Stasiun harus sudah ada di database.
+
+**Pengujian:** `supabase/tests/gapeka_core.sql` (lulus, di-rollback), `npm test` (+18 pemeriksaan interchange). **Belum diuji:** alur HTTP→login→Supabase dengan data nyata. Parser PDF (Fase 5b) menunggu contoh PDF GAPEKA asli.

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import TrainTab from "./train-tab";
 
 export type StationItem = {
   id: string;
@@ -127,13 +128,7 @@ export function MapPanel({ phase, stations, onSelect }: Props) {
 
           <div className="min-h-0 flex-1 overflow-auto text-sm">
             {tab === "train" ? (
-              <div className="rounded-xl bg-zinc-800 p-3">
-                <p className="font-medium">Simulasi berbasis jadwal</p>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Belum ada dataset GAPEKA aktif, jadi belum ada kereta yang dapat disimulasikan. Setelah GAPEKA diimpor dan
-                  divalidasi, posisi kereta dihitung dari jadwal dan geometri jalur (Schedule-Based Simulation), bukan posisi GPS.
-                </p>
-              </div>
+              <TrainTab />
             ) : (
               <div className="flex flex-col gap-2">
                 <input
