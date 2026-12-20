@@ -3,10 +3,10 @@ import { z } from "zod";
 /*
  * Format pertukaran GAPEKA RailHub ("railhub-gapeka/1").
  * Ini kontrak antara sumber data (impor JSON manual; kelak parser PDF) dan database. Bukan format PDF GAPEKA.
- * Perhentian merujuk ID publik stasiun RailHub (STA-0001), bukan nama teks.
+ * Perhentian merujuk ID publik stasiun RailHub (STA-0001) ATAU kode stasiun ("code:TES"; nama di `stationNames` dipakai untuk memverifikasi).
  */
 
-export const STATION_REF_RE = /^STA-\d{4,}$/;
+export const STATION_REF_RE = /^(STA-\d{4,}|code:[A-Z0-9]{2,6})$/;
 const TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?:\+([01]))?$/;
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
@@ -75,6 +75,8 @@ export const interchangeSchema = z
     coverage: z
       .array(z.object({ type: z.enum(["region", "category"]), value: text(80), required: z.boolean().default(true) }).strict())
       .min(1),
+    /** nama stasiun menurut sumber, kunci = rujukan "code:XXX"; dipakai memeriksa kecocokan dengan database */
+    stationNames: z.record(z.string().regex(STATION_REF_RE), text(120)).optional(),
     trips: z.array(tripSchema).max(5000),
   })
   .strict();

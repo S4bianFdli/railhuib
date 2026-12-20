@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx scripts/tests/stations-schema.test.ts && tsx scripts/tests/import-stations.test.ts && tsx scripts/tests/import-trackka.test.ts && tsx scripts/tests/candidates.test.ts && tsx scripts/tests/import-tracks.test.ts && tsx scripts/tests/railway-resources.test.ts && tsx scripts/tests/gapeka-interchange.test.ts",
+    "test": "tsx scripts/tests/stations-schema.test.ts && tsx scripts/tests/import-stations.test.ts && tsx scripts/tests/import-trackka.test.ts && tsx scripts/tests/candidates.test.ts && tsx scripts/tests/import-tracks.test.ts && tsx scripts/tests/railway-resources.test.ts && tsx scripts/tests/gapeka-interchange.test.ts && tsx scripts/tests/gapeka-parser.test.ts",
     "postinstall": "node scripts/copy-maplibre-worker.mjs",
     "prebuild": "node scripts/copy-maplibre-worker.mjs",
     "predev": "node scripts/copy-maplibre-worker.mjs"

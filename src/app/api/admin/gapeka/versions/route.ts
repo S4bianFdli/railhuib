@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { authErrorResponse, requireRole } from "@/lib/auth/rbac";
 import { gapekaClient, gapekaDbError } from "@/lib/gapeka/api";
 import { interchangeSchema, tripToRpc } from "@/lib/gapeka/interchange";
+import { namesCompatible } from "@/lib/gapeka/station-match";
 
 const MAX_BODY = 4 * 1024 * 1024; // batas body fungsi Vercel ~4,5 MB
 const TRIP_CHUNK = 100;
@@ -54,13 +55,26 @@ export async function POST(request: NextRequest) {
   const doc = parsed.data;
   const supabase = await gapekaClient();
 
-  // Resolusi ID publik stasiun -> uuid
+  // Resolusi rujukan stasiun -> uuid. "STA-xxxx" lewat ID publik; "code:XXX" lewat kode (harus unik) + pemeriksaan nama.
   const refs = [...new Set(doc.trips.flatMap((t) => t.stops.map((s) => s.station)))];
   const stationIds = new Map<string, string>();
-  for (let i = 0; i < refs.length; i += 500) {
-    const { data, error } = await supabase.from("railway_stations").select("id, public_id").in("public_id", refs.slice(i, i + 500));
+  const nameMismatch = new Set<string>();
+  const byPublic = refs.filter((r) => r.startsWith("STA-"));
+  const byCode = refs.filter((r) => r.startsWith("code:")).map((r) => r.slice(5));
+  for (let i = 0; i < byPublic.length; i += 500) {
+    const { data, error } = await supabase.from("railway_stations").select("id, public_id").in("public_id", byPublic.slice(i, i + 500));
     if (error) return gapekaDbError(error);
     for (const s of (data ?? []) as { id: string; public_id: string }[]) stationIds.set(s.public_id, s.id);
+  }
+  for (let i = 0; i < byCode.length; i += 500) {
+    const { data, error } = await supabase.from("railway_stations").select("id, code, name, alt_names").in("code", byCode.slice(i, i + 500));
+    if (error) return gapekaDbError(error);
+    for (const s of (data ?? []) as { id: string; code: string; name: string; alt_names: string[] | null }[]) {
+      const ref = `code:${s.code}`;
+      const srcName = doc.stationNames?.[ref];
+      if (srcName && !namesCompatible(srcName, [s.name, ...(s.alt_names ?? [])])) { nameMismatch.add(ref); continue; }
+      stationIds.set(ref, s.id);
+    }
   }
 
   const { data: created, error: cErr } = await supabase.rpc("create_gapeka_version", {
@@ -104,7 +118,7 @@ export async function POST(request: NextRequest) {
         phase: "import",
         severity: "error",
         code: "UNRESOLVED_STATION",
-        message: `KA ${r.trainNumber}: stasiun tidak dikenal: ${r.missingStations.slice(0, 10).join(", ")}`,
+        message: `KA ${r.trainNumber}: stasiun tidak dikenal/ambigu: ${r.missingStations.filter((x) => !nameMismatch.has(x)).slice(0, 10).join(", ")}${r.missingStations.some((x) => nameMismatch.has(x)) ? " | nama tidak cocok dengan database: " + r.missingStations.filter((x) => nameMismatch.has(x)).slice(0, 10).join(", ") : ""}`,
       })),
     );
   }
@@ -117,7 +131,12 @@ export async function POST(request: NextRequest) {
       version: { id: version.id, publicId: version.public_id },
       copiedFromActive: version.copied_trips,
       imported,
-      rejected: { total: rejected.length, samples: rejected.slice(0, 50) },
+      rejected: {
+        total: rejected.length,
+        unresolvedStations: [...new Set(rejected.flatMap((r) => r.missingStations))].sort(),
+        nameMismatch: [...nameMismatch].sort(),
+        samples: rejected.slice(0, 50),
+      },
       validation,
     },
     { status: 201 },

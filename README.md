@@ -160,3 +160,22 @@ Mode `partial` menyalin perjalanan di luar cakupan dari versi aktif. Versi aktif
 **Format `railhub-gapeka/1`:** `version{name,gapekaLabel,mode,effectiveFrom,effectiveUntil,notes}`, `coverage[{type:region|category,value,required}]`, `trips[{trainNumber,trainName,serviceType,category,region,days:"daily"|[mon..sun],validFrom,validUntil,sourceRef,stops[{station:"STA-0001",arrive:"HH:MM[:SS][+1]",depart}]}]`. Stasiun harus sudah ada di database.
 
 **Pengujian:** `supabase/tests/gapeka_core.sql` (lulus, di-rollback), `npm test` (+18 pemeriksaan interchange). **Belum diuji:** alur HTTP→login→Supabase dengan data nyata. Parser PDF (Fase 5b) menunggu contoh PDF GAPEKA asli.
+
+### Fase 5b (lokal) — Konversi PDF "DAFTAR WAKTU" → dokumen GAPEKA
+
+PDF GAPEKA yang diuji (JADWAL KERETA JAWA 2026, 1.616 halaman) berisi teks, jadi tidak perlu OCR. Konversi dilakukan di komputer Anda/sandbox, bukan di Vercel:
+
+```bash
+pdftotext -layout JADWAL.pdf jadwal.txt
+npx tsx scripts/gapeka/pdf-to-interchange.ts jadwal.txt keluaran/
+# hasil: keluaran/gapeka-part-01.json (≤3 MB/bagian), report.json, stations-in-source.csv
+```
+Unggah `gapeka-part-01.json` ke `POST /api/admin/gapeka/versions` sebagai Admin.
+
+**Hasil pada PDF contoh:** 2.089 KA (nomor unik, tanpa duplikat), 48.685 baris perhentian, 0 baris gagal, nomor urut tiap tabel utuh 1..n, tanpa anomali waktu. Rekonsiliasi dengan DAFTAR ISI: 1.263 KA cocok, jam berangkat/tiba **semuanya** sama; 24 entri DAFTAR ISI adalah "dinas rangkaian" (R…) yang memang tidak punya tabel.
+
+**Aturan yang dipakai:** `Ls` = kolom Datang diisi "Ls" (dugaan: lewat langsung; dikonfirmasi pengguna) → hanya waktu lewat; `Berh`/`Sb` dicatat tanpa ditafsirkan dan tanpa waktu; waktu yang mundur >12 jam dianggap lewat tengah malam (+1), mundur kecil ditandai anomali dan KA-nya tidak diekspor; nama stasiun yang terpecah dua baris digabung.
+
+**Tidak ada di sumber:** hari operasi (diperlakukan "setiap hari", dinyatakan di catatan versi, belum diverifikasi) dan wilayah. 375 KA tidak punya kategori yang terbaca.
+
+**Pencocokan stasiun:** lewat kode (`code:TES`) yang harus unik di database, lalu nama sumber diperiksa dengan nama/nama alternatif di database (`src/lib/gapeka/station-match.ts`). Kode yang tidak ada, ganda, atau namanya jelas beda (mis. `JIS`: Jakarta International Stadium ≠ Jetis) **tidak dicocokkan**; KA yang memakainya tidak diimpor dan dicatat sebagai galat impor (versi tidak bisa diaktifkan). Dengan file master TrackKA saja, 435 dari 466 kode cocok, sehingga hanya 625 dari 2.089 KA yang lolos (simulasi lokal, belum lewat database). Kode yang perlu dilengkapi/diperbaiki ada di `report`/respons API (`rejected.unresolvedStations`).
