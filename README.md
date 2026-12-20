@@ -74,11 +74,10 @@ Menyembunyikan tombol di frontend **bukan** mekanisme keamanan.
 
 ## Roadmap
 
-1. ✅ Phase 1 — Audit (repo kosong, greenfield)
-2. ✅ Phase 2 — Foundation (auth, role, RLS, audit, PostGIS)
-3. ⏳ Phase 3 — Geographic Foundation: ✅ 3a skema+API stasiun · ✅ 3b impor stasiun (unggah GeoJSON/CSV) · ✅ 3c peta publik (/map) · 3d editor peta admin · ✅ 3e jalur + konektivitas (dasar)
-4. Phase 4 — Database sarana · 5 — GAPEKA Manager · 6 — Animasi berbasis jadwal
-5. Phase 7 — Sensus · 8 — Information Inbox · 9 — Galeri & Komunitas · 10 — Bot WhatsApp · 11 — Pengujian akhir
+Roadmap resmi, status per fase, dan keputusan terbuka: [`docs/ROADMAP.md`](docs/ROADMAP.md). Peta dependensi modul dan audit tabel: [`docs/MODULE-DEPENDENCIES.md`](docs/MODULE-DEPENDENCIES.md). Audit Fase 6a: [`docs/AUDIT-FASE-6A.md`](docs/AUDIT-FASE-6A.md).
+
+1 Audit ✅ · 2 Foundation ⏳ (R2/worker belum) · 3 Geografis ✅ · 4 Database sarana ✅ · 5 GAPEKA Manager ⏳ · **6 Railway Animation 🔶 aktif (6a ✅, 6b direncanakan)** · 7 Sensus · 8 Information Inbox · 9 Gallery & Community (diperluas) · 10 Bot WhatsApp · 11 Final Testing
+Setelah Phase 11 (terkunci, hanya perencanaan): 12 KRL Network & Information · 13 KLB Center · 14 Railway Intelligence · 15 Expansion Integration & Testing.
 
 ## Prinsip data
 
