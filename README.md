@@ -125,3 +125,11 @@ dan memakai sumber data **TrackKA Master Stasiun** (lisensi perlu diverifikasi).
 - **Peta**: potongan jalur tampil mulai zoom 6 (garis putus-putus), diambil per kotak pandang dan disederhanakan (`GET /api/tracks/geojson?bbox=…`, maks 3000 fitur).
 - **Konektivitas**: `GET /api/connections[?station=STA-0001]` (publik), `POST /api/connections` dan `DELETE /api/connections/[id]` (Admin). Hubungan tak berarah; tanpa `trackId` berstatus `unresolved`. **Tidak diturunkan otomatis** dari geometri — Admin yang menetapkan (belum ada UI-nya).
 - Tes: `npm test` (parser jalur 16 cek) + `supabase/tests/track_import.sql`. Belum teruji end-to-end terhadap DB lewat HTTP.
+
+## Phase 4a — Database sarana
+
+- Tabel: `locomotives` (LOC-0001), `rolling_stock_units` (RS-0001; kategori penumpang/makan/pembangkit/bagasi/barang/inspeksi/khusus), `liveries` (LIV-0001), `train_formations` (FRM-0001) + `train_formation_units` (urutan sarana).
+- Aturan data: nomor unit unik meski beda penulisan (`CC 201 77` = `cc-201-77`); status operasional hanya boleh diisi bila ada `source_reference`; formasi **wajib** bersumber; semua `unverified` secara default. Perubahan tercatat di `geographic_change_history` + `audit_logs` (pemicu generik).
+- API: `GET/POST /api/{locomotives,rolling-stock,liveries,formations}`, `GET/PATCH/DELETE .../[id]` (ID UUID atau ID publik), `GET/PUT /api/formations/[id]/units` (PUT atomik). Baca publik, tulis hanya Admin; relasi memakai ID publik.
+- UI: `/database` (cari, filter, detail). Belum ada UI penulisan/impor untuk Admin, dan foto (menunggu modul galeri + R2).
+- Tes: `supabase/tests/railway_database.sql` (9 skenario) dan `npm test` (15 cek skema API). Belum teruji lewat HTTP terhadap DB nyata.
