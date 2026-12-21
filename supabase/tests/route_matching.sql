@@ -135,8 +135,7 @@ begin
   res := res || format('M26 KA1 A-B cocok, B-C belum: %s : %s', t, case when t = 'partially_matched' then 'PASS' else 'FAIL' end) || E'\n';
   select route_status into t from public.gapeka_trip_route_status s join public.gapeka_trips x on x.id = s.trip_id where x.version_id = v and x.train_number = '2';
   res := res || format('M27 KA2 arah berlawanan memakai match yang sama: %s : %s', t, case when t = 'matched' then 'PASS' else 'FAIL' end) || E'\n';
-  j := public.gapeka_running_trips(36500, 0);
-  res := res || format('M28 running trips membawa m/rev: %s', case when (select count(*) from jsonb_array_elements(j->0->'stops') s where s->>'m' is not null) = 1 then 'PASS' else 'FAIL: ' || (j->0->'stops')::text end) || E'\n';
+  -- M28 (m/rev pada running trips) dipindah ke running_compact.sql sejak payload v2
   j := public.route_pairs_pending(v, 10);
   res := res || format('M29 pending: %s (B-C belum ada): %s', j->>'remaining', case when (j->>'remaining')::int = 1 then 'PASS' else 'FAIL' end) || E'\n';
   j := public.route_mapping_summary(v);

@@ -1,9 +1,7 @@
 import * as maplibregl from "maplibre-gl";
 import { pointAlong, type LngLat } from "@/lib/sim/route";
-import { trainStateAt, type SimStop } from "@/lib/sim/position";
-import { composePath, shouldUseLite, type Geoms } from "@/lib/sim/legs";
-
-type Trip = { id: string; trainNumber: string; trainName: string | null; category: string | null; baseS: number; stops: SimStop[] };
+import { trainStateAt } from "@/lib/sim/position";
+import { composePath, decodeRunning, shouldUseLite, type Geoms, type RunningV2, type Trip } from "@/lib/sim/legs";
 
 export type SimStatus = {
   phase: "idle" | "zoom_in" | "loading" | "running" | "none_running" | "error";
@@ -11,6 +9,8 @@ export type SimStatus = {
   shown: number; // ditampilkan di peta
   unresolved: number; // berjalan tetapi rutenya BELUM tervalidasi (tidak digambar)
   loadingRoutes?: number; // geometri rute sedang dimuat
+  total?: number; // jumlah KA berjalan menurut server (bisa > running bila terpotong)
+  truncated?: boolean; // server memotong daftar (batas 3000 KA)
   lite?: boolean;
 };
 
@@ -49,6 +49,8 @@ export function detectLite(): boolean {
  */
 export class SimController {
   private trips: Trip[] = [];
+  private total = 0;
+  private truncated = false;
   private geoms: Geoms = new Map();
   private pending = new Set<string>();
   private composed = new Map<string, LngLat[]>();
@@ -98,7 +100,8 @@ export class SimController {
       const n = jakartaNow(Date.now() + 60000); // sedikit ke depan agar KA yang berangkat <1 menit lagi ikut terambil
       const res = await fetch(`/api/gapeka/running?s=${Math.floor(n.s / 60) * 60}&d=${n.dow}`, { signal: this.abort.signal });
       if (!res.ok) throw new Error(String(res.status));
-      this.trips = ((await res.json()) as { trips: Trip[] }).trips;
+      const d = decodeRunning((await res.json()) as RunningV2);
+      this.trips = d.trips; this.total = d.total; this.truncated = d.truncated;
       this.composed.clear();
       this.tick();
     } catch (e) {
@@ -194,6 +197,6 @@ export class SimController {
     }
     for (const [id, m] of this.markers) if (!seen.has(id)) { m.marker.remove(); this.markers.delete(id); }
     if (need.size) void this.fetchGeoms([...need]);
-    this.emit({ phase: this.trips.length ? "running" : "none_running", running: this.trips.length, shown, unresolved, loadingRoutes: loading, lite: this.lite });
+    this.emit({ phase: this.trips.length ? "running" : "none_running", running: this.trips.length, shown, unresolved, loadingRoutes: loading, lite: this.lite, total: this.total, truncated: this.truncated });
   }
 }

@@ -42,3 +42,23 @@ export function shouldUseLite(s: LiteSignals): boolean {
   if (s.cores !== undefined && s.cores <= 2) return true;
   return false;
 }
+
+export type Trip = { id: string; trainNumber: string; trainName: string | null; category: string | null; baseS: number; stops: SimStop[] };
+/** Payload ringkas v2 dari gapeka_running_trips (tabel stasiun `st` & ruas `legs` dikirim sekali). */
+export type RunningV2 = {
+  v: 2; total: number; truncated: boolean;
+  st: [string, string, number | null, number | null][];
+  legs: string[];
+  trips: { id: string; n: string; nm: string | null; c: string | null; b: number; s: [number, number | null, number | null, number | null, number][] }[];
+};
+export function decodeRunning(d: RunningV2): { trips: Trip[]; total: number; truncated: boolean } {
+  if (!d || d.v !== 2) throw new Error("Format payload running tidak dikenal");
+  const trips = d.trips.map<Trip>((t) => ({
+    id: t.id, trainNumber: t.n, trainName: t.nm, category: t.c, baseS: t.b,
+    stops: t.s.map(([si, arr, dep, li, rev], i) => {
+      const st = d.st[si];
+      return { seq: i + 1, station: st[0], name: st[1], lng: st[2], lat: st[3], arr, dep, m: li === null ? null : d.legs[li], rev: li === null ? null : rev === 1 };
+    }),
+  }));
+  return { trips, total: d.total, truncated: d.truncated };
+}

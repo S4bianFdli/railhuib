@@ -66,6 +66,7 @@ export default function TrainTab({ sim, onLite }: { sim: SimStatus; onLite?: (v:
         {sim.phase === "running" && (
           <p>
             {sim.running} KA berjalan menurut jadwal; {sim.shown} tampak di layar.
+            {sim.truncated && ` Daftar dipotong server: hanya ${sim.running} dari ${sim.total} KA yang dimuat.`}
             {sim.unresolved > 0 && ` ${sim.unresolved} belum digambar: rutenya belum dicocokkan/divalidasi dengan jalur rel (tidak ditebak).`}
           </p>
         )}

@@ -1,4 +1,4 @@
-import { composePath, shouldUseLite, type Geoms } from "../../src/lib/sim/legs";
+import { composePath, decodeRunning, shouldUseLite, type Geoms, type RunningV2 } from "../../src/lib/sim/legs";
 import type { SimStop } from "../../src/lib/sim/position";
 import type { LngLat } from "../../src/lib/sim/route";
 
@@ -29,6 +29,30 @@ ok("lite otomatis: saveData", shouldUseLite({ override: null, saveData: true }))
 ok("lite otomatis: koneksi 2g/3g", shouldUseLite({ override: null, effectiveType: "3g" }) && !shouldUseLite({ override: null, effectiveType: "4g" }));
 ok("lite otomatis: RAM <=2 GB / core <=2", shouldUseLite({ override: null, deviceMemory: 2 }) && shouldUseLite({ override: null, cores: 2 }));
 ok("tidak lite pada perangkat/koneksi baik", !shouldUseLite({ override: null, effectiveType: "4g", deviceMemory: 8, cores: 8 }));
+
+// decodeRunning (payload v2)
+const payload: RunningV2 = {
+  v: 2, total: 5, truncated: true,
+  st: [["STA-1", "A", 107, -7], ["STA-2", "B", 107.1, -7], ["STA-3", "C", null, null]],
+  legs: ["leg-uuid-1"],
+  trips: [
+    { id: "t1", n: "1", nm: "Uji", c: null, b: 0, s: [[0, null, 100, 0, 0], [1, 200, 210, null, 0], [2, 300, null, null, 0]] },
+    { id: "t2", n: "2", nm: null, c: "K", b: 86400, s: [[1, null, 100, 0, 1], [0, 200, null, null, 0]] },
+  ],
+};
+const d = decodeRunning(payload);
+ok("decode: jumlah, total & truncated diteruskan", d.trips.length === 2 && d.total === 5 && d.truncated === true);
+ok("decode: perhentian terisi dari tabel st (nama, koordinat)", d.trips[0].stops[0].name === "A" && d.trips[0].stops[0].lng === 107 && d.trips[0].stops[2].lng === null);
+ok("decode: ruas usable terhubung ke id, tanpa ruas = null", d.trips[0].stops[0].m === "leg-uuid-1" && d.trips[0].stops[1].m === null && d.trips[0].stops[1].rev === null);
+ok("decode: arah balik & baseS", d.trips[1].stops[0].rev === true && d.trips[1].baseS === 86400 && d.trips[0].stops[0].rev === false);
+ok("decode: seq berurutan dari 1", d.trips[0].stops.map((x) => x.seq).join() === "1,2,3");
+const joined = composePath(d.trips[1].stops, 0, 1, new Map([["leg-uuid-1", [[107, -7], [107.1, -7]]]]));
+ok("decode + compose: KA arah balik berjalan B->A", joined.status === "ok" && joined.path[0][0] === 107.1);
+let threw = false; try { decodeRunning({ ...payload, v: 1 } as unknown as RunningV2); } catch { threw = true; }
+ok("decode: format lama ditolak (tidak ditebak)", threw);
+const big = { ...payload, trips: Array.from({ length: 1000 }, (_, i) => ({ ...payload.trips[0], id: "x" + i })) };
+const kb = JSON.stringify(big).length / 1024;
+ok(`payload 1000 KA x 3 perhentian kecil (${kb.toFixed(0)} KB < 250 KB)`, kb < 250);
 
 let f = 0; for (const [n, v] of t) { console.log((v ? "PASS " : "FAIL ") + n); if (!v) f++; }
 console.log(f ? `${f} GAGAL` : `semua ${t.length} lulus`);

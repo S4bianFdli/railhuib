@@ -4,7 +4,8 @@ import { gapekaClient, gapekaDbError } from "@/lib/gapeka/api";
 /**
  * GET /api/gapeka/running?s=<detik 0..86399>&d=<hari 0..6, 0=Senin> — publik.
  * Perjalanan pada dataset GAPEKA AKTIF yang berjalan menurut JADWAL pada waktu setempat (WIB) tersebut, lengkap dengan
- * perhentian, koordinat stasiun (bila ada) dan waktu. Bukan posisi GPS; posisi dihitung klien (Schedule-Based Simulation).
+ * perhentian, koordinat stasiun (bila ada) dan waktu, dalam format ringkas v2 (lihat decodeRunning di src/lib/sim/legs.ts):
+ * {v, total, truncated, st, legs, trips}. `truncated` = true bila KA yang berjalan melebihi 3000 (tidak lagi diam-diam). Bukan posisi GPS; posisi dihitung klien (Schedule-Based Simulation).
  */
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabase.rpc("gapeka_running_trips", { p_now_s: s, p_dow: d });
   if (error) return gapekaDbError(error);
   return Response.json(
-    { trips: data, note: "Jadwal GAPEKA; posisi pada peta dihitung (Schedule-Based Simulation), bukan GPS." },
+    { ...(data as object), note: "Jadwal GAPEKA; posisi pada peta dihitung (Schedule-Based Simulation), bukan GPS." },
     { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } },
   );
 }

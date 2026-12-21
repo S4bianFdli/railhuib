@@ -66,3 +66,13 @@ Alasan utama: (1) tidak ada geometri rel di database sehingga pencocokan pada ja
 ## 7. Kesiapan Fase 6c
 **Belum siap.** Gerbang yang harus dipenuhi: P1 (kritis), P3 (data rel + hasil nyata), P2, P6. Kontrol timeline dan popup kereta (6c) bergantung pada payload `running`
 yang stabil, sehingga P1 harus lebih dulu.
+
+## 8. Tindak lanjut (2026-12-21, sesudah persetujuan P1 & P2)
+| Temuan | Status | Bukti |
+|---|---|---|
+| K1 payload `running` | **Diperbaiki** (migrasi `…080300`, `…080400`): format ringkas v2 | benchmark identik: 3.363 KB → **839 KB** (−75%); waktu DB 889 → **467 ms** (versi pertama v2 sempat 3,8 dtk karena subquery berkorelasi; diperbaiki dengan GROUP BY) |
+| K2 batas diam-diam | **Diperbaiki**: batas 3000, `total` & `truncated` dikirim, UI menampilkan "Daftar dipotong server" | SQL B1: 3.100 KA → total 3100, truncated true, dikirim 3000 |
+| D1 RPC admin dapat dieksekusi anon | **Diperbaiki** (`revoke … from public, anon`) | `has_function_privilege('anon')` = false untuk 6 RPC admin; authenticated tetap true |
+Tes baru/diperbarui: `supabase/tests/running_compact.sql` (C1–C10 + B1: ruas usable/arah balik/ditolak/usang/needs_review, batas), `gapeka_running.sql` (R1–R6 disesuaikan v2; 7/7 PASS),
+`sim-legs.test.ts` 21/21 (decoder v2, format lama ditolak), Chromium simulasi ulang dengan payload v2 (hasil sama; 10,6 KB vs 36 KB pada fixture uji). M28 di `route_matching.sql` dipindah ke `running_compact.sql`.
+Catatan jujur: payload 839 KB masih besar untuk jaringan lambat (±150–250 KB bila gzip, tidak diukur); pemfilteran per viewport/jendela waktu belum dilakukan. Belum diperbaiki: T1 (data rel), D2, D3, D4, tes API terotentikasi, data/Sumatra, duplikasi graf.

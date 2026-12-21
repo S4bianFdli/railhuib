@@ -64,3 +64,6 @@ Advisor keamanan Supabase: 0 temuan.
   RPC lewat SQL, UI lewat mock.
 - `needs_review` bergeometri terpotong (`TRACKS_TRUNCATED`) tidak punya path sehingga tidak dapat disetujui; harus dicocokkan ulang.
 - Pencocokan mencari jalur hanya dalam bbox pasangan (+bantalan 0,03° atau 60% bentang); jaringan di luar bbox tak terpakai.
+
+## Pembaruan payload `/api/gapeka/running` (v2)
+Respons kini `{v:2,total,truncated,st,legs,trips}`: stasiun & id ruas dikirim sekali, tiap perhentian `[idxStasiun, datang, berangkat, idxRuas|null, balik]`. Decoder: `decodeRunning` (`src/lib/sim/legs.ts`). Batas 3000 KA ditandai `truncated`.
