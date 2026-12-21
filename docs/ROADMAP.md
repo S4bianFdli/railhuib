@@ -1,6 +1,6 @@
 # RailHub — Master Roadmap
 
-Diperbarui: 2026-12-20. Sumber: *RailHub Master Development Prompt* (Phase 1–11) + *Roadmap Update — Railway Module Expansion* (Phase 9 diperluas, Phase 12–15 baru).
+Diperbarui: 2026-12-21. Sumber: *RailHub Master Development Prompt* (Phase 1–11) + *Roadmap Update — Railway Module Expansion* (Phase 9 diperluas, Phase 12–15 baru).
 Status hanya dinyatakan **Selesai** bila sudah diuji; yang diuji hanya di sandbox ditulis apa adanya.
 
 ## Aturan urutan (mengikat)
@@ -22,7 +22,7 @@ Status hanya dinyatakan **Selesai** bila sudah diuji; yang diuji hanya di sandbo
 | 3 | Geographic Foundation | ✅ Selesai (diuji di sandbox) | Impor stasiun/jalur, peta, editor admin. **Belum diuji dengan data & database nyata**; data masih kosong sampai Admin mengimpor. |
 | 4 | Railway Database | ✅ Selesai (diuji di sandbox) | Lokomotif, sarana, livery, formasi + API baca + `/database`. UI tulis admin belum ada. |
 | 5 | GAPEKA Manager | ⏳ Sebagian | 5a inti (versi, validasi, aktivasi atomik, API, halaman admin) ✅; 5b konversi PDF lokal ✅ (Jawa). **Belum:** batch upload multi-PDF ke R2, OCR fallback, worker, `import_batches/files/jobs/extracted_records`. Sumatra menunggu PDF/`-layout`. |
-| 6 | Railway Animation | 🔶 **AKTIF** | 6a simulasi berbasis jadwal ✅ (sandbox) dengan kekurangan terdokumentasi (`AUDIT-FASE-6A.md`). **6b rute tersimpan + validasi pemetaan + review admin: direncanakan, menunggu keputusan pgRouting.** Lanjutan: kontrol timeline, popup informasi kereta, multi-kereta. |
+| 6 | Railway Animation | 🔶 **AKTIF** | 6a simulasi berbasis jadwal ✅ (sandbox) dengan kekurangan terdokumentasi (`AUDIT-FASE-6A.md`). **6b rute tersimpan + validasi pemetaan + review admin + simulasi mengikuti geometri + Mode Lite: kode selesai, diuji dengan data sintetis (`PHASE-6B.md`); BELUM diuji dengan geometri rel nyata dan perangkat Android low-end; Sumatra belum terintegrasi (butuh PDF/teks `-layout`). pgRouting tidak dipakai (mesin Node).** Lanjutan: kontrol timeline, popup informasi kereta. |
 | 7 | RailHub Sensus | ⬜ Belum | |
 | 8 | Information Inbox | ⬜ Belum | |
 | 9 | Gallery & Community **(diperluas)** | ⬜ Rencana | Lihat bagian Phase 9. |

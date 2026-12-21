@@ -12,6 +12,7 @@ const doc = JSON.stringify({ nama_dataset: "TrackKA - Master", data: [
   mk({ id: "STN-7", nama_stasiun: "Kembar Satu", kode_stasiun: "KMB", status_koordinat: "belum_ditemukan" }),
   mk({ id: "STN-8", nama_stasiun: "Kembar Dua", kode_stasiun: "KMB", status_koordinat: "belum_ditemukan" }),
   mk({ id: "STN-1", nama_stasiun: "ID Ganda", status_koordinat: "belum_ditemukan" }),
+  mk({ id: "STN-10", nama_stasiun: "Terverifikasi Peta", kode_stasiun: "TVP", latitude: -7.2, longitude: 108.1, status_koordinat: "terverifikasi_peta_dan_referensi" }),
   mk({ id: "STN-9", nama_stasiun: "Luar Negeri", latitude: 10, longitude: 50, status_koordinat: "cocok_nama_tepat" }),
 ] });
 const r = parseStationFile(doc, "master.json");
@@ -28,14 +29,15 @@ ok("kode ganda dibuang untuk semuanya", by("STN-7")?.code === null && by("STN-8"
 ok("ID ganda ditolak", r.rejected.some((x) => x.reason.includes("ID sama")));
 ok("koordinat luar Indonesia tidak dipakai", by("STN-9")?.lat === null);
 ok("atribut provinsi/daop/status terbawa", by("STN-1")?.province === "Jawa Barat" && by("STN-1")?.daop_divre === "Daop 2" && by("STN-1")?.status === "Beroperasi");
-ok("hitungan peringatan", r.warnings.coordinatesWithheld === 3 && r.rows.length === 9);
+ok("status terverifikasi silang dipakai sebagai titik", by("STN-10")?.lat === -7.2 && by("STN-10")!.source_reference.includes("terverifikasi_peta_dan_referensi"));
+ok("hitungan peringatan", r.warnings.coordinatesWithheld === 3 && r.rows.length === 10);
 
 const real = process.env.TRACKKA_FILE;
 if (real) {
   const p = parseStationFile(readFileSync(real, "utf8"), "master.json");
   const withGeo = p.rows.filter((x) => x.lat !== null).length;
   console.log("FILE ASLI:", JSON.stringify({ total: p.totalInput, rows: p.rows.length, rejected: p.rejected.length, withGeo, warnings: p.warnings }));
-  ok("file asli: 1070 baris, 604 bertitik", p.rows.length === 1070 && withGeo === 604);
+  ok("file asli: 1070 baris, >=604 bertitik", p.rows.length === 1070 && withGeo >= 604);
 }
 let f = 0; for (const [n, v] of t) { console.log((v ? "PASS " : "FAIL ") + n); if (!v) f++; }
 console.log(f ? `${f} GAGAL` : `semua ${t.length} lulus`);

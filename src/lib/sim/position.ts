@@ -10,6 +10,8 @@ export type SimStop = {
   lat: number | null;
   arr: number | null; // detik hari layanan
   dep: number | null;
+  m?: string | null; // id hasil pencocokan rute (usable) untuk ruas ke perhentian BERIKUTNYA; null = rute belum tervalidasi
+  rev?: boolean | null; // true bila ruas ditempuh berlawanan arah dengan geometri tersimpan
 };
 
 export type TrainState =

@@ -13,7 +13,7 @@ type Trip = {
 };
 
 /** Daftar jadwal kereta dari dataset GAPEKA aktif. Ini jadwal, bukan posisi GPS. */
-export default function TrainTab({ sim }: { sim: SimStatus }) {
+export default function TrainTab({ sim, onLite }: { sim: SimStatus; onLite?: (v: boolean | null) => void }) {
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [active, setActive] = useState<Active>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -66,10 +66,16 @@ export default function TrainTab({ sim }: { sim: SimStatus }) {
         {sim.phase === "running" && (
           <p>
             {sim.running} KA berjalan menurut jadwal; {sim.shown} tampak di layar.
-            {sim.unresolved > 0 && ` ${sim.unresolved} belum dapat digambar: rute atau koordinat stasiunnya belum tersedia (tidak ditebak).`}
+            {sim.unresolved > 0 && ` ${sim.unresolved} belum digambar: rutenya belum dicocokkan/divalidasi dengan jalur rel (tidak ditebak).`}
           </p>
         )}
-        <p className="mt-1 text-zinc-400">Posisi dihitung dari jadwal dan jalur yang ada, bukan GPS. Waktu WIB.</p>
+        <p className="mt-1 text-zinc-400">Posisi dihitung dari jadwal dan geometri rute tervalidasi, bukan GPS. Waktu WIB.</p>
+        {onLite && (
+          <label className="mt-2 flex items-center gap-2">
+            <input type="checkbox" checked={!!sim.lite} onChange={(e) => onLite(e.target.checked)} />
+            <span>Mode Lite{sim.lite ? " (aktif)" : ""} — lebih sedikit kereta, tanpa label, pembaruan lebih jarang</span>
+          </label>
+        )}
       </div>
       <input
         value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor atau nama KA…" aria-label="Cari kereta"

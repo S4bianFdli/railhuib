@@ -39,6 +39,7 @@ function popupNode(p: Props): HTMLElement {
 export function StationMap() {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const simRef = useRef<SimController | null>(null);
   const [stations, setStations] = useState<StationItem[]>([]);
   const [state, setState] = useState<{ phase: "loading" | "ready" | "error"; count: number; message?: string }>({
     phase: "loading",
@@ -73,6 +74,7 @@ export function StationMap() {
 
     const ctrl = new AbortController();
     const simCtl = new SimController(map, setSim);
+    simRef.current = simCtl;
     map.on("load", async () => {
       try {
         const res = await fetch("/api/stations/geojson", { signal: ctrl.signal });
@@ -172,6 +174,7 @@ export function StationMap() {
     return () => {
       ctrl.abort();
       simCtl.stop();
+      simRef.current = null;
       mapRef.current = null;
       map.remove();
     };
@@ -189,7 +192,7 @@ export function StationMap() {
       <div className="absolute inset-0">
         <div ref={container} className="h-full w-full" />
       </div>
-      <MapPanel phase={state.phase} stations={stations} onSelect={openStation} sim={sim} />
+      <MapPanel phase={state.phase} stations={stations} onSelect={openStation} sim={sim} onLite={(v) => simRef.current?.setLite(v)} />
     </div>
   );
 }

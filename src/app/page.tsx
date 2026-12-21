@@ -28,6 +28,7 @@ export default function Home() {
         <a href="/database" className="underline underline-offset-4">Database sarana</a>
         <a href="/map" className="underline underline-offset-4">Peta stasiun</a>
         <a href="/admin/gapeka" className="underline underline-offset-4">Admin: dataset GAPEKA</a>
+        <a href="/admin/routes" className="underline underline-offset-4">Admin: review rute</a>
         <a href="/admin/stations" className="underline underline-offset-4">Admin: editor stasiun</a>
         <a href="/admin/import/tracks" className="underline underline-offset-4">Admin: impor jalur</a>
         <a href="/admin/import/stations" className="underline underline-offset-4">Admin: impor stasiun</a>

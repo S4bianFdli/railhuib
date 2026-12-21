@@ -12,13 +12,24 @@ import { ID_BOUNDS } from "@/lib/geo/stations";
  * daop_divre, status_operasi, sumber_url, status_koordinat, latitude?, longitude?, ... }] }.
  *
  * Kebijakan (tidak ada data yang dikarang):
- *  - Koordinat HANYA dipakai bila status_koordinat = "cocok_nama_tepat" (nama cocok persis di beberapa sumber).
- *    Koordinat "nama_mirip_perlu_verifikasi" / "ditemukan_perlu_pemeriksaan_sumber" TIDAK dijadikan titik peta;
+ *  - Koordinat HANYA dipakai bila status_koordinat termasuk TRUSTED_COORD_STATUSES (nama cocok persis di beberapa
+ *    sumber, atau diverifikasi silang antar sumber/peta). Status "kandidat", "satu sumber", "perlu verifikasi",
+ *    "nama_mirip_perlu_verifikasi" / "ditemukan_perlu_pemeriksaan_sumber" TIDAK dijadikan titik peta;
  *    kandidatnya hanya dicatat pada source_reference untuk ditinjau. Stasiun diimpor dengan geom NULL.
  *  - Kode yang dipakai lebih dari satu stasiun dalam file dibuang untuk SEMUA stasiun terkait (tidak memilih sepihak).
  *  - Kode berformat "XXX [ a ]" (catatan kaki Wikipedia) dibersihkan; kode lain yang tidak valid diabaikan.
  *  - Semua baris diimpor "unverified".
  */
+
+/** Kebijakan kepercayaan koordinat (diputuskan 2026-12-20; ubah di sini bila kebijakan berubah, lalu impor ulang). */
+export const TRUSTED_COORD_STATUSES = new Set([
+  "cocok_nama_tepat",
+  "cocok_multi_sumber",
+  "terverifikasi_silang_sumber",
+  "terverifikasi_silang_kandidat",
+  "terverifikasi_peta_dan_referensi",
+  "koordinat_terverifikasi_klaster_kandidat",
+]);
 
 type Rec = Record<string, unknown>;
 const CODE_RE = /^[A-Z0-9]{2,6}$/;
@@ -81,12 +92,12 @@ export function parseTrackkaMaster(text: string): ParseResult {
     const hasCoord =
       lat !== undefined && lng !== undefined &&
       lat >= ID_BOUNDS.minLat && lat <= ID_BOUNDS.maxLat && lng >= ID_BOUNDS.minLng && lng <= ID_BOUNDS.maxLng;
-    const trusted = hasCoord && x.status_koordinat === "cocok_nama_tepat";
+    const trusted = hasCoord && TRUSTED_COORD_STATUSES.has(String(x.status_koordinat));
 
     const parts = [id, s(x.sumber_url)];
     if (trusted) {
       const src = Array.isArray(x.sumber_koordinat) ? (x.sumber_koordinat as unknown[]).join("+") : s(x.sumber_koordinat);
-      parts.push(`koordinat: ${src ?? "?"} (nama cocok persis)`);
+      parts.push(`koordinat: ${src ?? "?"} (status: ${String(x.status_koordinat)})`);
     } else {
       if (lat !== undefined && lng !== undefined) {
         coordinatesWithheld++;
