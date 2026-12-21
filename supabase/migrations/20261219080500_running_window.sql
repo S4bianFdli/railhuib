@@ -1,7 +1,6 @@
--- 6c: fungsi berjendela waktu. p_ahead_s (maks 6 jam) / p_back_s (maks 1 jam) memperluas jendela dari instan menjadi rentang,
+-- 6c: fungsi BARU berjendela waktu (gapeka_trips_window); gapeka_running_trips lama dibiarkan (tanpa drop) agar tidak ada perubahan destruktif. p_ahead_s (maks 6 jam) / p_back_s (maks 1 jam) memperluas jendela dari instan menjadi rentang,
 -- sehingga klien dapat menjalankan simulasi dipercepat tanpa meminta ulang tiap detik. Menyertakan 'r' (wilayah). base_s: +86400 (hari layanan kemarin), 0, -86400 (besok).
-drop function public.gapeka_running_trips(integer, integer);
-create function public.gapeka_running_trips(p_now_s integer, p_dow integer, p_ahead_s integer default 0, p_back_s integer default 0)
+create function public.gapeka_trips_window(p_now_s integer, p_dow integer, p_ahead_s integer default 0, p_back_s integer default 0)
 returns jsonb language sql stable security invoker set search_path = '' as $$
   with active as (
     select version_id from public.gapeka_active_dataset limit 1
