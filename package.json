@@ -7,10 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx scripts/tests/stations-schema.test.ts && tsx scripts/tests/import-stations.test.ts && tsx scripts/tests/import-trackka.test.ts && tsx scripts/tests/candidates.test.ts && tsx scripts/tests/import-tracks.test.ts && tsx scripts/tests/railway-resources.test.ts && tsx scripts/tests/gapeka-interchange.test.ts && tsx scripts/tests/gapeka-parser.test.ts && tsx scripts/tests/sim.test.ts && tsx scripts/tests/route-match.test.ts && tsx scripts/tests/sim-legs.test.ts && tsx scripts/tests/sim-6c.test.ts",
+    "test": "tsx scripts/tests/stations-schema.test.ts && tsx scripts/tests/import-stations.test.ts && tsx scripts/tests/import-trackka.test.ts && tsx scripts/tests/candidates.test.ts && tsx scripts/tests/import-tracks.test.ts && tsx scripts/tests/railway-resources.test.ts && tsx scripts/tests/gapeka-interchange.test.ts && tsx scripts/tests/gapeka-parser.test.ts && tsx scripts/tests/sim.test.ts && tsx scripts/tests/route-match.test.ts && tsx scripts/tests/sim-legs.test.ts && tsx scripts/tests/sim-6c.test.ts && tsx scripts/tests/tracks-import-client.test.ts",
     "postinstall": "node scripts/copy-maplibre-worker.mjs",
     "prebuild": "node scripts/copy-maplibre-worker.mjs",
-    "predev": "node scripts/copy-maplibre-worker.mjs"
+    "predev": "node scripts/copy-maplibre-worker.mjs",
+    "test:db": "node scripts/db-tests/tracks-pipeline.mjs && node scripts/db-tests/stations-vs-tracks.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -23,6 +24,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-postgis": "^0.3.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
