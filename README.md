@@ -74,7 +74,7 @@ Menyembunyikan tombol di frontend **bukan** mekanisme keamanan.
 
 ## Roadmap
 
-Roadmap resmi, status per fase, dan keputusan terbuka: [`docs/ROADMAP.md`](docs/ROADMAP.md). Peta dependensi modul dan audit tabel: [`docs/MODULE-DEPENDENCIES.md`](docs/MODULE-DEPENDENCIES.md). Audit Fase 6a: [`docs/AUDIT-FASE-6A.md`](docs/AUDIT-FASE-6A.md). Fase 6b: [`docs/PHASE-6B.md`](docs/PHASE-6B.md).
+Roadmap resmi, status per fase, dan keputusan terbuka: [`docs/ROADMAP.md`](docs/ROADMAP.md). Peta dependensi modul dan audit tabel: [`docs/MODULE-DEPENDENCIES.md`](docs/MODULE-DEPENDENCIES.md). Audit Fase 6a: [`docs/AUDIT-FASE-6A.md`](docs/AUDIT-FASE-6A.md). Fase 6b: [`docs/PHASE-6B.md`](docs/PHASE-6B.md). Fase 6c: [`docs/PHASE-6C.md`](docs/PHASE-6C.md).
 
 1 Audit ✅ · 2 Foundation ⏳ (R2/worker belum) · 3 Geografis ✅ · 4 Database sarana ✅ · 5 GAPEKA Manager ⏳ · **6 Railway Animation 🔶 aktif (6a ✅, 6b kode+tes sintetis ✅, data rel nyata belum)** · 7 Sensus · 8 Information Inbox · 9 Gallery & Community (diperluas) · 10 Bot WhatsApp · 11 Final Testing
 Setelah Phase 11 (terkunci, hanya perencanaan): 12 KRL Network & Information · 13 KLB Center · 14 Railway Intelligence · 15 Expansion Integration & Testing.

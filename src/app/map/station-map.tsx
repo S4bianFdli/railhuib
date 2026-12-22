@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MapPanel, type StationItem } from "./map-panel";
-import { SimController, type SimStatus } from "./sim-controller";
+import { SimController, simActionsFrom, type SimStatus } from "./sim-controller";
 
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
@@ -40,6 +40,8 @@ export function StationMap() {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const simRef = useRef<SimController | null>(null);
+  // eslint-disable-next-line react-hooks/refs -- ref hanya dibaca di dalam handler (saat aksi dipanggil), bukan saat render
+  const [simActions] = useState(() => simActionsFrom(() => simRef.current));
   const [stations, setStations] = useState<StationItem[]>([]);
   const [state, setState] = useState<{ phase: "loading" | "ready" | "error"; count: number; message?: string }>({
     phase: "loading",
@@ -192,7 +194,7 @@ export function StationMap() {
       <div className="absolute inset-0">
         <div ref={container} className="h-full w-full" />
       </div>
-      <MapPanel phase={state.phase} stations={stations} onSelect={openStation} sim={sim} onLite={(v) => simRef.current?.setLite(v)} />
+      <MapPanel phase={state.phase} stations={stations} onSelect={openStation} sim={sim} actions={simActions} />
     </div>
   );
 }

@@ -1,98 +1,171 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { SimStatus } from "./sim-controller";
+import { useState } from "react";
+import type { SimActions, SimStatus } from "./sim-controller";
+import { SPEEDS, fmtHms } from "@/lib/sim/clock";
+import { STATUS_LABEL, type Status } from "@/lib/sim/state";
+import type { TrainItem } from "@/lib/sim/filter";
 
-type Active = { name: string; gapeka_label: string | null; effective_from: string; tripCount: number } | null;
-type Trip = {
-  id: string;
-  trainNumber: string;
-  trainName: string | null;
-  origin: { station: { name: string } | null; departs: string | null } | null;
-  destination: { station: { name: string } | null; arrives: string | null } | null;
+const LIST_CAP = 50;
+const STATUS_ORDER: Status[] = ["in_transit", "at_station", "scheduled", "completed", "unresolved_route", "data_unavailable"];
+const BADGE: Record<Status, string> = {
+  in_transit: "bg-emerald-700", at_station: "bg-sky-700", scheduled: "bg-zinc-600", completed: "bg-zinc-700",
+  unresolved_route: "bg-amber-700", data_unavailable: "bg-red-800",
 };
+const field = "rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-1.5 text-sm";
 
-/** Daftar jadwal kereta dari dataset GAPEKA aktif. Ini jadwal, bukan posisi GPS. */
-export default function TrainTab({ sim, onLite }: { sim: SimStatus; onLite?: (v: boolean | null) => void }) {
-  const [state, setState] = useState<"loading" | "error" | "ready">("loading");
-  const [active, setActive] = useState<Active>(null);
-  const [trips, setTrips] = useState<Trip[]>([]);
+const t = (s: number | null) => (s === null ? "—" : fmtHms(s).slice(0, 5));
+const stopTime = (s: { arr: number | null; dep: number | null }) => t(s.dep ?? s.arr);
+
+/** Simulasi berbasis jadwal (bukan GPS): kontrol waktu, pencarian/filter, dan detail kereta. */
+export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: SimActions }) {
   const [q, setQ] = useState("");
+  const [status, setStatus] = useState<Status | "all">("all");
+  const [category, setCategory] = useState("all");
+  const [region, setRegion] = useState("all");
+  const [dateDraft, setDateDraft] = useState("");
+  const [timeDraft, setTimeDraft] = useState("");
 
-  useEffect(() => {
-    const ctl = new AbortController();
-    const t = setTimeout(async () => {
-      try {
-        const a = await fetch("/api/gapeka/active", { signal: ctl.signal });
-        if (!a.ok) throw new Error();
-        const aj = (await a.json()) as { active: Active };
-        setActive(aj.active);
-        if (aj.active) {
-          const r = await fetch(`/api/gapeka/trips?limit=30&q=${encodeURIComponent(q.trim())}`, { signal: ctl.signal });
-          if (!r.ok) throw new Error();
-          setTrips(((await r.json()) as { data: Trip[] }).data);
-        }
-        setState("ready");
-      } catch {
-        if (!ctl.signal.aborted) setState("error");
-      }
-    }, q ? 300 : 0);
-    return () => { clearTimeout(t); ctl.abort(); };
-  }, [q]);
-
-  if (state === "loading") return <p className="p-2 text-xs text-zinc-400">Memuat jadwal…</p>;
-  if (state === "error") return <p className="p-2 text-xs text-red-300">Gagal memuat jadwal GAPEKA.</p>;
-  if (!active) {
+  const clock = sim.clock;
+  const active = sim.active;
+  if (sim.phase === "idle" || (!clock && sim.phase === "loading")) return <p className="p-2 text-xs text-zinc-400">Memuat simulasi…</p>;
+  if (sim.availability && !sim.availability.ok && sim.availability.code === "NO_ACTIVE_DATASET") {
     return (
       <div className="rounded-xl bg-zinc-800 p-3">
         <p className="font-medium">Simulasi berbasis jadwal</p>
         <p className="mt-1 text-xs text-zinc-400">
-          Belum ada dataset GAPEKA aktif, jadi belum ada kereta yang dapat ditampilkan. Posisi kereta kelak dihitung dari
-          jadwal dan geometri jalur (Schedule-Based Simulation), bukan posisi GPS.
+          Belum ada dataset GAPEKA aktif, jadi belum ada kereta yang dapat ditampilkan. Posisi kereta dihitung dari jadwal
+          dan geometri jalur (Schedule-Based Simulation), bukan posisi GPS.
         </p>
       </div>
     );
   }
+
+  const rows = actions.list({ q, status, category, region });
+  const selected = sim.selectedKey ? actions.get(sim.selectedKey) : undefined;
+  const apply = () => {
+    if (dateDraft) actions.setDate(dateDraft);
+    const m = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(timeDraft);
+    if (m) actions.setTimeOfDay(+m[1] * 3600 + +m[2] * 60 + +(m[3] ?? 0));
+  };
+
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs text-zinc-400">
-        {active.gapeka_label ?? active.name} · {active.tripCount} perjalanan · jadwal, bukan posisi GPS
+        {active ? `${active.gapeka_label ?? active.name} · berlaku ${active.effective_from ?? "?"}${active.effective_until ? ` s.d. ${active.effective_until}` : ""} · ${active.tripCount} perjalanan` : "GAPEKA"} · jadwal, bukan posisi GPS
       </p>
-      <div className="rounded-lg bg-zinc-800 p-2 text-xs text-zinc-300" role="status">
+
+      <div className="rounded-lg bg-zinc-800 p-2 text-xs text-zinc-300" role="group" aria-label="Kontrol waktu simulasi">
         <p className="font-medium text-zinc-100">Simulasi berbasis jadwal</p>
-        {sim.phase === "zoom_in" && <p>Perbesar peta (zoom ≥ 8) untuk melihat kereta. {sim.running} KA berjalan menurut jadwal sekarang.</p>}
-        {sim.phase === "none_running" && <p>Tidak ada KA yang berjalan menurut jadwal pada jam ini.</p>}
-        {sim.phase === "error" && <p className="text-red-300">Gagal memuat kereta yang berjalan.</p>}
-        {sim.phase === "running" && (
-          <p>
-            {sim.running} KA berjalan menurut jadwal; {sim.shown} tampak di layar.
-            {sim.truncated && ` Daftar dipotong server: hanya ${sim.running} dari ${sim.total} KA yang dimuat.`}
-            {sim.unresolved > 0 && ` ${sim.unresolved} belum digambar: rutenya belum dicocokkan/divalidasi dengan jalur rel (tidak ditebak).`}
+        {clock && (
+          <p data-testid="sim-clock" className="mt-1 text-sm text-zinc-100">
+            {clock.date} {fmtHms(clock.s)} WIB · {clock.playing ? `▶ ${clock.speed}×` : "⏸ jeda"}{clock.live ? " · waktu nyata" : ""}
           </p>
         )}
-        <p className="mt-1 text-zinc-400">Posisi dihitung dari jadwal dan geometri rute tervalidasi, bukan GPS. Waktu WIB.</p>
-        {onLite && (
-          <label className="mt-2 flex items-center gap-2">
-            <input type="checkbox" checked={!!sim.lite} onChange={(e) => onLite(e.target.checked)} />
-            <span>Mode Lite{sim.lite ? " (aktif)" : ""} — lebih sedikit kereta, tanpa label, pembaruan lebih jarang</span>
-          </label>
-        )}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <button type="button" className={`${field} min-w-16`} onClick={() => (clock?.playing ? actions.pause() : actions.play())} aria-label={clock?.playing ? "Jeda" : "Putar"}>
+            {clock?.playing ? "Jeda" : "Putar"}
+          </button>
+          <select aria-label="Kecepatan simulasi" className={field} value={clock?.speed ?? 1} onChange={(e) => actions.setSpeed(Number(e.target.value))}>
+            {SPEEDS.map((x) => <option key={x} value={x}>{x}×</option>)}
+          </select>
+          <button type="button" className={field} onClick={() => actions.goLive()}>Sekarang</button>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <input type="date" aria-label="Tanggal simulasi" className={field} value={dateDraft || clock?.date || ""} onChange={(e) => setDateDraft(e.target.value)} />
+          <input type="time" step={1} aria-label="Jam simulasi (WIB)" className={field} value={timeDraft || (clock ? fmtHms(clock.s) : "")} onChange={(e) => setTimeDraft(e.target.value)} />
+          <button type="button" className={field} onClick={() => { apply(); setDateDraft(""); setTimeDraft(""); }}>Terapkan</button>
+        </div>
+        <div role="status" className="mt-2">
+          {sim.availability && !sim.availability.ok && <p className="text-amber-300">Data tidak tersedia: tanggal simulasi di luar masa berlaku dataset GAPEKA aktif.</p>}
+          {sim.phase === "loading" && <p>Memuat perjalanan…</p>}
+          {sim.phase === "zoom_in" && <p>Perbesar peta (zoom ≥ 8) untuk melihat kereta. {sim.running} KA berjalan menurut jadwal pada jam ini.</p>}
+          {sim.phase === "none_running" && <p>Tidak ada KA yang berjalan menurut jadwal pada jam ini.</p>}
+          {sim.phase === "error" && <p className="text-red-300">Gagal memuat kereta yang berjalan.</p>}
+          {sim.phase === "running" && (
+            <p>
+              {sim.running} KA berjalan menurut jadwal; {sim.shown} tampak di layar.
+              {sim.truncated && ` Daftar dipotong server: hanya ${sim.loaded} dari ${sim.total} KA yang dimuat.`}
+              {sim.unresolved > 0 && ` ${sim.unresolved} belum digambar: rutenya belum dicocokkan/divalidasi dengan jalur rel (tidak ditebak).`}
+            </p>
+          )}
+          {!!sim.overlap?.length && <p className="text-amber-300">Perhatian: nomor KA {sim.overlap.join(", ")} tampil lebih dari satu kali serentak (periksa data GAPEKA).</p>}
+        </div>
+        <p className="mt-1 text-zinc-400">Posisi dihitung dari jadwal dan geometri rute tervalidasi, bukan GPS. Tidak ada status keterlambatan (tidak ada sumber data keterlambatan aktual). Waktu WIB.</p>
+        <label className="mt-2 flex items-center gap-2">
+          <input type="checkbox" checked={!!sim.lite} onChange={(e) => actions.setLite(e.target.checked)} />
+          <span>Mode Lite{sim.lite ? " (aktif)" : ""} — lebih sedikit kereta, tanpa label, pembaruan lebih jarang</span>
+        </label>
       </div>
+
+      {selected && <Detail item={selected} onClose={() => actions.select(null)} onFocus={() => actions.focus(selected.key)} />}
+
       <input
-        value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor atau nama KA…" aria-label="Cari kereta"
+        value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor, nama KA, asal/tujuan, atau stasiun…" aria-label="Cari kereta"
         className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm placeholder:text-zinc-500"
       />
-      <ul className="flex flex-col gap-1">
-        {trips.map((t) => (
-          <li key={t.id} className="rounded-lg bg-zinc-800 px-3 py-2">
-            <p className="font-medium">KA {t.trainNumber}{t.trainName ? ` · ${t.trainName}` : ""}</p>
-            <p className="text-xs text-zinc-400">
-              {t.origin?.station?.name ?? "?"} {t.origin?.departs ?? ""} → {t.destination?.station?.name ?? "?"} {t.destination?.arrives ?? ""}
-            </p>
+      <div className="flex flex-wrap gap-1.5">
+        <select aria-label="Filter status" className={field} value={status} onChange={(e) => setStatus(e.target.value as Status | "all")}>
+          <option value="all">Semua status{sim.counts ? ` (${sim.loaded})` : ""}</option>
+          {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}{sim.counts ? ` (${sim.counts[s]})` : ""}</option>)}
+        </select>
+        <select aria-label="Filter kategori" className={field} value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="all">Semua kategori</option>
+          {actions.categories().map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select aria-label="Filter wilayah" className={field} value={region} onChange={(e) => setRegion(e.target.value)}>
+          <option value="all">Semua wilayah</option>
+          {actions.regions().map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+      <p className="text-[11px] text-zinc-500">Pencarian mencakup KA pada jendela waktu simulasi yang dimuat; ubah jam/tanggal untuk KA lain.</p>
+      <ul className="flex flex-col gap-1" aria-label="Daftar kereta">
+        {rows.slice(0, LIST_CAP).map((it) => (
+          <li key={it.key}>
+            <button type="button" onClick={() => { actions.select(it.key); actions.focus(it.key); }}
+              className={`w-full rounded-lg px-3 py-2 text-left ${it.key === sim.selectedKey ? "bg-zinc-700 ring-1 ring-blue-500" : "bg-zinc-800"}`}>
+              <span className="flex items-center justify-between gap-2">
+                <span className="font-medium">KA {it.trip.trainNumber}{it.trip.trainName ? ` · ${it.trip.trainName}` : ""}</span>
+                <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${BADGE[it.info.status]}`}>{STATUS_LABEL[it.info.status]}</span>
+              </span>
+              <span className="block text-xs text-zinc-400">
+                {it.trip.stops[it.info.origin]?.name} {stopTime(it.trip.stops[it.info.origin])} → {it.trip.stops[it.info.destination]?.name} {t(it.trip.stops[it.info.destination].arr ?? it.trip.stops[it.info.destination].dep)}
+              </span>
+            </button>
           </li>
         ))}
-        {trips.length === 0 && <li className="p-2 text-xs text-zinc-400">Tidak ada kereta yang cocok.</li>}
+        {rows.length === 0 && <li className="p-2 text-xs text-zinc-400">Tidak ada kereta yang cocok.</li>}
+        {rows.length > LIST_CAP && <li className="p-1 text-center text-xs text-zinc-500">Menampilkan {LIST_CAP} dari {rows.length}. Persempit pencarian.</li>}
       </ul>
     </div>
+  );
+}
+
+function Detail({ item, onClose, onFocus }: { item: TrainItem; onClose: () => void; onFocus: () => void }) {
+  const { trip, info } = item;
+  const S = trip.stops;
+  const at = (i: number | null) => (i === null ? "—" : `${S[i].name} (${t(S[i].arr ?? S[i].dep)}${S[i].arr !== null && S[i].dep !== null && S[i].arr !== S[i].dep ? `–${t(S[i].dep)}` : ""})`);
+  return (
+    <section aria-label="Detail kereta" className="rounded-lg border border-zinc-600 bg-zinc-800 p-2 text-xs">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-zinc-100">KA {trip.trainNumber}{trip.trainName ? ` · ${trip.trainName}` : ""}</p>
+          <p className="text-zinc-400">{[trip.category, trip.region].filter(Boolean).join(" · ") || "Kategori tidak tercatat"}</p>
+        </div>
+        <button type="button" onClick={onClose} className="rounded border border-zinc-600 px-2 py-0.5" aria-label="Tutup detail">Tutup</button>
+      </div>
+      <p className="mt-1"><span className={`rounded px-1.5 py-0.5 ${BADGE[info.status]}`}>{STATUS_LABEL[info.status]}</span></p>
+      {info.reason && <p className="mt-1 text-amber-300">Alasan: {info.reason}</p>}
+      {info.geometryPending && <p className="mt-1 text-zinc-400">Geometri rute sedang dimuat…</p>}
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
+        <dt className="text-zinc-500">Asal</dt><dd>{at(info.origin)}</dd>
+        <dt className="text-zinc-500">Tujuan</dt><dd>{at(info.destination)}</dd>
+        {info.current !== null && (<><dt className="text-zinc-500">Di stasiun</dt><dd>{at(info.current)}</dd></>)}
+        <dt className="text-zinc-500">Stasiun sebelumnya</dt><dd>{at(info.prev)}</dd>
+        <dt className="text-zinc-500">Stasiun berikutnya</dt><dd>{at(info.next)}</dd>
+      </dl>
+      <button type="button" onClick={onFocus} className="mt-2 rounded border border-zinc-600 px-2 py-0.5">Pusatkan peta</button>
+      <p className="mt-2 text-zinc-500">Rute (garis merah di peta) hanya ruas yang tervalidasi; ruas lain tidak ditebak. Sumber: GAPEKA aktif. Simulasi berbasis jadwal, bukan GPS.</p>
+    </section>
   );
 }

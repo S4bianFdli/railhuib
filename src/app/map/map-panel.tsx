@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import TrainTab from "./train-tab";
-import type { SimStatus } from "./sim-controller";
+import type { SimActions, SimStatus } from "./sim-controller";
 
 export type StationItem = {
   id: string;
@@ -20,7 +20,7 @@ type Props = {
   stations: StationItem[];
   onSelect: (s: StationItem) => void;
   sim: SimStatus;
-  onLite?: (v: boolean | null) => void;
+  actions: SimActions;
 };
 
 function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number) {
@@ -39,7 +39,7 @@ const SHORTCUTS: { label: string; href?: string; note?: string }[] = [
   { label: "Galeri", note: "Segera" },
 ];
 
-export function MapPanel({ phase, stations, onSelect, sim, onLite }: Props) {
+export function MapPanel({ phase, stations, onSelect, sim, actions }: Props) {
   const [tab, setTab] = useState<"train" | "station">("train");
   const [q, setQ] = useState("");
   const [near, setNear] = useState<{ s: StationItem; km: number }[] | null>(null);
@@ -131,7 +131,7 @@ export function MapPanel({ phase, stations, onSelect, sim, onLite }: Props) {
 
           <div className="min-h-0 flex-1 overflow-auto text-sm">
             {tab === "train" ? (
-              <TrainTab sim={sim} onLite={onLite} />
+              <TrainTab sim={sim} actions={actions} />
             ) : (
               <div className="flex flex-col gap-2">
                 <input
