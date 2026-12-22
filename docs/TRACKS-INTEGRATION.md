@@ -55,3 +55,19 @@
 | 5 Validasi & normalisasi | ✅ teruji di replika |
 | 6 Master stasiun | ✅ kandidat teruji di replika (master belum di DB) |
 | 7 Route Engine · 8 GAPEKA · 9 Animasi | ⏸ belum; menunggu persetujuan penerapan & data di DB |
+
+
+## Penerapan ke production (trackka) — 2026-12-22
+
+Disetujui pengguna ("terapkan"). Hanya 3 migrasi aditif; **tidak ada data jalur yang diimpor/dipromosikan**.
+
+| File repo | Nama migrasi di Supabase |
+|---|---|
+| 20261222000000_track_staging.sql | `track_staging` |
+| 20261222000100_region_boundaries_seed.sql (76 KB, toleransi 0,004°, 16 provinsi) | `region_boundaries_seed_jawa`, `_sumatra_a`, `_sumatra_b`, `_sumatra_c`, `_sumatra_d` (dipecah agar muat per panggilan) |
+| 20261222000200_track_pipeline.sql | `track_pipeline` |
+
+Verifikasi: 16 batas wilayah, jumlah titik & validitas geometri tiap provinsi sama dengan berkas lokal; RLS aktif di 5 tabel baru;
+`railway_tracks.is_routable` default false; 9 fungsi ada; tanpa EXECUTE untuk anon; staging/tracks/stations/trips tetap 0 baris.
+Advisor keamanan: 0 temuan. Advisor kinerja: hanya `unused_index` (INFO, wajar karena tabel kosong).
+Belum diuji di Supabase asli: impor/analisis/promosi (butuh data), batas waktu 8 detik, alur API/UI end-to-end.
