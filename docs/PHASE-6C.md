@@ -63,7 +63,7 @@ GAPEKA Jawa nyata dari PDF (`pdf-to-interchange`) → dataset divalidasi & diakt
 - Kinerja klasifikasi: 374 KA = 1,5 ms/tik (Node). Mode Lite/selective rendering 6a–6c tidak diubah (Chromium 29/29, termasuk uji ulang).
 
 **Temuan & keputusan (disetujui user, opsi a):** GAPEKA Jawa nyata berisi 13.150 perhentian "Ls" (dilewati) tanpa jam; validator lama menolak seluruh dataset (2.531 galat TIME_ORDER).
-Migrasi aditif (hanya `CREATE OR REPLACE`, BELUM diterapkan ke production): `20261223000100_gapeka_pass_stops.sql` (validator: perhentian tengah boleh tanpa waktu, awal/akhir tetap wajib, urutan tetap diperiksa, peringatan `PASS_STOP_NO_TIME`)
+Migrasi aditif (hanya `CREATE OR REPLACE`; DITERAPKAN ke production trackka 2026-12-23 atas persetujuan user: ACL tidak berubah, search_path terkunci, view security_invoker, advisor keamanan 0 temuan, tabel jalur/GAPEKA tetap 0 baris): `20261223000100_gapeka_pass_stops.sql` (validator: perhentian tengah boleh tanpa waktu, awal/akhir tetap wajib, urutan tetap diperiksa, peringatan `PASS_STOP_NO_TIME`)
 dan `20261223000200_gapeka_timed_legs.sql` (view `gapeka_trip_legs`, `route_pairs_pending`, `gapeka_trips_window`: ruas rute = antar perhentian BERWAKTU; perhentian tanpa jam tetap tersimpan tetapi bukan titik jadwal/ujung ruas; tanpa jam karangan).
 Hasil uji ulang pada data nyata identik (35/35): 1.714 perjalanan diimpor, 374 KA pada 08:00 (77 dalam perjalanan, 12 Unresolved Route, 148 rute lengkap). Catatan: 1.999 perhentian tanpa jam yang stasiunnya belum ada di master dihilangkan dari urutan (dilaporkan, tidak dikarang) karena baris perhentian butuh `station_id`.
 
