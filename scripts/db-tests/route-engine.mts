@@ -216,6 +216,17 @@ ok("reset mengembalikan versi dataset semula", (await q(`select public.route_net
 const cj = (await q(`select public.review_gap_candidate($1,'dismiss','Bukan sambungan nyata, uji') r`, [cand.id]))[0].r;
 ok("dismiss tercatat & tidak membuat tautan", cj.decision === "dismiss" && (await q(`select public.route_network_links() r`))[0].r.length === 0);
 
+// ---- integrasi animasi/GAPEKA: fungsi publik geometri hanya menyajikan hasil engine v2 yang usable (matched, belum usang, tidak ditolak)
+{
+  const rows = await q(`select id, status, review_status, stale, (path is not null) has_path from public.railway_route_matches`);
+  const ids = rows.map((r: { id: string }) => r.id).slice(0, 100);
+  const geo = (await q(`select public.route_match_geometries($1::uuid[]) r`, [ids]))[0].r as Record<string, { c: unknown[] }>;
+  const served = new Set(Object.keys(geo));
+  const usable = rows.filter((r: { id: string; status: string; review_status: string; stale: boolean }) => ids.includes(r.id) && r.status === "matched" && !r.stale && r.review_status !== "rejected");
+  ok("geometri publik hanya untuk hasil matched yang usable; unresolved/needs_review tidak pernah punya geometri", rows.filter((r: { id: string; status: string; review_status: string }) => ids.includes(r.id) && r.status !== "matched" && r.review_status !== "approved").every((r: { id: string }) => !served.has(r.id)) && usable.every((r: { id: string }) => served.has(r.id)), `${served.size} disajikan dari ${ids.length}`);
+  ok("tiap geometri disajikan berupa koordinat nyata (>=2 titik)", Object.values(geo).every((v) => Array.isArray(v.c) && v.c.length >= 2));
+}
+
 console.log(`\n${res.filter(Boolean).length}/${res.length} lulus`); process.exit(res.every(Boolean) ? 0 : 1);
 // peringatan: RouteGraph diimpor agar tipe tersedia bagi alat bantu
 void RouteGraph;

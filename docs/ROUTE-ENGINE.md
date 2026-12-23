@@ -20,7 +20,7 @@ Status: **lulus tes di replika lokal; migrasi diterapkan ke production trackka (
 | Tes | Hasil |
 |---|---|
 | Sintetik: S2S, multi-segmen, terputus (celah 1 m & 22 m), geometri duplikat, pemisahan gauge, rute tak valid, alternatif, rel ganda paralel, tautan admin, cache/versi, perf grid 200×200 | 42/42 |
-| Data nyata replika (8.971 jalur, 57.937 simpul, 4 komponen, 673 pasangan stasiun, stasiun bernama Merak/Tanjungkarang/Cilegon/Kertapati, tautan celah dengan sisi B terpromosi) | 42/42 |
+| Data nyata replika, 44/44 (termasuk integrasi animasi: `route_match_geometries` hanya menyajikan hasil matched usable; 8.971 jalur, 57.937 simpul, 4 komponen, 673 pasangan stasiun, stasiun bernama Merak/Tanjungkarang/Cilegon/Kertapati, tautan celah dengan sisi B terpromosi) | 44/44 |
 | Supabase trackka nyata: 7 fungsi ada, search_path terkunci, anon tanpa EXECUTE, non-admin ditolak (`route_network_snapshot` → 42501), kolom baru ada, tabel tetap 0 baris; advisor keamanan 0 temuan, performa hanya INFO unused_index | lulus |
 | `npm test` penuh, `tracks-pipeline` 44/44, `stations-vs-tracks` 6/6, tsc, eslint (0 error), `next build` | lulus |
 
@@ -30,5 +30,5 @@ Kinerja (data nyata, WASM/Node): bangun graf 140 ms; rute rata-rata 2,5 ms, p95 
 - Di Supabase nyata hanya kontrak/keamanan fungsi yang teruji; routing atas data jalur nyata, PostgREST+JWT admin, dan timeout 8 s baru bisa diuji setelah jalur dipromosikan (butuh persetujuan).
 - Penggabungan dua komponen oleh tautan Admin hanya terbukti pada data sintetik; pada data nyata kandidat yang diuji berada di komponen yang sama (tautan masuk graf dan dilewati rute, komponen tidak bertambah).
 - Merak/Bakauheni dan Yogyakarta–Lempuyangan tidak ada di master replika; pemisahan Jawa–Sumatra diuji dengan Merak↔Tanjungkarang (NO_PATH).
-- API & UI belum diuji end-to-end (hanya tsc/eslint/build). Integrasi GAPEKA/animasi dengan engine baru belum dikerjakan.
+- API & UI belum diuji end-to-end (hanya tsc/eslint/build). Animasi/GAPEKA membaca `railway_route_matches` lewat `route_match_geometries`/`gapeka_trip_legs` (tak berubah); hasil engine v2 masuk tabel yang sama sehingga kompatibel (teruji di replika). Penyambungan data GAPEKA Jawa/Sumatra nyata (stage 8) belum.
 - Replika PGlite ≠ Supabase.
