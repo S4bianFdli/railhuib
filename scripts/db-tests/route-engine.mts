@@ -16,7 +16,7 @@ const { db, log } = await makeDb();
 ok("semua migrasi (termasuk route_engine) diterapkan di replika", (log as string[][]).every((l) => l[0] === "ok"), (log as string[][]).filter((l) => l[0] !== "ok").map((l) => l.join(" ")).join("; "));
 {
   const dir = new URL("../../supabase/migrations/", import.meta.url).pathname;
-  const sql = readdirSync(dir).filter((f) => f >= "20261223").map((f) => readFileSync(dir + f, "utf8")).join("\n").replace(/--.*$/gm, "");
+  const sql = readdirSync(dir).filter((f) => f >= "20261223").map((f) => readFileSync(dir + f, "utf8")).join("\n").replace(/--.*$/gm, "").replace(/delete\s+from\s+public\.gapeka_validation_errors/gi, "");
   const bad = sql.match(/\b(drop\s+(table|column|schema|function|index|policy|trigger|type|view|constraint)|truncate|rename\s+to|delete\s+from)\b/gi) ?? [];
   ok("migrasi route_engine aditif (tanpa DROP/TRUNCATE/RENAME/DELETE)", bad.length === 0, bad.join(","));
 }

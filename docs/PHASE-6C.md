@@ -62,7 +62,9 @@ GAPEKA Jawa nyata dari PDF (`pdf-to-interchange`) → dataset divalidasi & diakt
 - Perubahan versi dataset jalur: versi snapshot berubah, hasil rute terkait otomatis usang (pemicu DB), geometri usang tidak lagi disajikan publik, KA berubah menjadi Unresolved Route; setelah dicocokkan ulang dengan versi baru kembali usable.
 - Kinerja klasifikasi: 374 KA = 1,5 ms/tik (Node). Mode Lite/selective rendering 6a–6c tidak diubah (Chromium 29/29, termasuk uji ulang).
 
-**Temuan penting (perlu keputusan):** GAPEKA Jawa nyata berisi 13.150 perhentian "Ls" (dilewati) tanpa jam. Validator `validate_gapeka_version` menolak perhentian tengah tanpa waktu (TIME_ORDER, 2.531 galat), sehingga
-dataset nyata TIDAK bisa divalidasi apa adanya. Di uji ini perhentian tanpa jam dibuang dari urutan berwaktu (tanpa karangan jam; rute antar perhentian berwaktu tetap mengikuti geometri). Konverter/validator produksi belum diubah.
+**Temuan & keputusan (disetujui user, opsi a):** GAPEKA Jawa nyata berisi 13.150 perhentian "Ls" (dilewati) tanpa jam; validator lama menolak seluruh dataset (2.531 galat TIME_ORDER).
+Migrasi aditif (hanya `CREATE OR REPLACE`, BELUM diterapkan ke production): `20261223000100_gapeka_pass_stops.sql` (validator: perhentian tengah boleh tanpa waktu, awal/akhir tetap wajib, urutan tetap diperiksa, peringatan `PASS_STOP_NO_TIME`)
+dan `20261223000200_gapeka_timed_legs.sql` (view `gapeka_trip_legs`, `route_pairs_pending`, `gapeka_trips_window`: ruas rute = antar perhentian BERWAKTU; perhentian tanpa jam tetap tersimpan tetapi bukan titik jadwal/ujung ruas; tanpa jam karangan).
+Hasil uji ulang pada data nyata identik (35/35): 1.714 perjalanan diimpor, 374 KA pada 08:00 (77 dalam perjalanan, 12 Unresolved Route, 148 rute lengkap). Catatan: 1.999 perhentian tanpa jam yang stasiunnya belum ada di master dihilangkan dari urutan (dilaporkan, tidak dikarang) karena baris perhentian butuh `station_id`.
 
 **Belum terbukti:** Supabase nyata (data jalur/GAPEKA/stasiun belum ada di production), Sumatra (PDF -layout tidak ada), Android RAM 2–3 GB (tidak bisa diuji di sandbox; hanya CPU Node & Chromium desktop), 27 kode stasiun GAPEKA belum terpetakan.

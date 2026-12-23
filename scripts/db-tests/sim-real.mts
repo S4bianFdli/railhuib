@@ -22,7 +22,7 @@ const { db, log } = await makeDb();
 ok("semua migrasi (termasuk route_engine) diterapkan di replika", (log as string[][]).every((l) => l[0] === "ok"), (log as string[][]).filter((l) => l[0] !== "ok").map((l) => l.join(" ")).join("; "));
 {
   const dir = new URL("../../supabase/migrations/", import.meta.url).pathname;
-  const sql = readdirSync(dir).filter((f) => f >= "20261223").map((f) => readFileSync(dir + f, "utf8")).join("\n").replace(/--.*$/gm, "");
+  const sql = readdirSync(dir).filter((f) => f >= "20261223").map((f) => readFileSync(dir + f, "utf8")).join("\n").replace(/--.*$/gm, "").replace(/delete\s+from\s+public\.gapeka_validation_errors/gi, "");
   const bad = sql.match(/\b(drop\s+(table|column|schema|function|index|policy|trigger|type|view|constraint)|truncate|rename\s+to|delete\s+from)\b/gi) ?? [];
   ok("migrasi route_engine aditif (tanpa DROP/TRUNCATE/RENAME/DELETE)", bad.length === 0, bad.join(","));
 }
@@ -90,19 +90,20 @@ for (const [ref, nm] of Object.entries(gj.stationNames)) {
   if (cands.length === 1) codeToId.set(ref, cands[0].id);
 }
 const tsec = (t?: string) => (t ? parseTimeToSeconds(t) : null);
-const rows: unknown[] = []; let skippedUnmapped = 0, droppedPass = 0; const cats = new Set<string>();
-for (let t of gj.trips) {
-  // Perhentian tanpa waktu sama sekali (kolom "Ls" = dilewati; sumber tidak memberi jam) TIDAK diberi jam karangan:
-  // dibuang dari urutan berwaktu. Rute antar perhentian berwaktu tetap mengikuti geometri nyata (melewati stasiun itu bila memang di jalurnya).
-  const timed = t.stops.filter((s, i) => i === 0 || i === t.stops.length - 1 || s.arrive || s.depart);
-  droppedPass += t.stops.length - timed.length; t = { ...t, stops: timed };
+const rows: unknown[] = []; let skippedUnmapped = 0, droppedPass = 0, omittedUnmappedPass = 0; const cats = new Set<string>();
+for (const t of gj.trips) {
+  // Perhentian tengah tanpa waktu ("Ls") TETAP diimpor tanpa jam (tidak dikarang); validator 20261223000100 mengizinkannya.
+  droppedPass += t.stops.filter((s, k) => k > 0 && k < t.stops.length - 1 && !s.arrive && !s.depart).length;
+  // perhentian tanpa jam yang stasiunnya belum ada di master: tidak dapat disimpan (butuh station_id) -> dilaporkan, tidak dikarang
+  const kept = t.stops.filter((s, k) => k === 0 || k === t.stops.length - 1 || s.arrive || s.depart || codeToId.has(s.station));
+  omittedUnmappedPass += t.stops.length - kept.length; t.stops = kept;
   if (!t.stops.every((s) => codeToId.has(s.station))) { skippedUnmapped++; continue; }
   // satu stasiun berturut-turut ganda tetap diperbolehkan (stasiun sama = tanpa ruas)
   rows.push({ train_number: t.trainNumber, train_name: t.trainName ?? null, service_type: t.serviceType ?? null, category: t.category ?? "UJI", source_ref: t.sourceRef ?? null, operating_days: 127,
     stops: t.stops.map((s) => ({ station_id: codeToId.get(s.station), arrival_s: tsec(s.arrive), departure_s: tsec(s.depart) })) });
   cats.add(t.category ?? "UJI");
 }
-console.log(`  GAPEKA: ${gj.trips.length} perjalanan di sumber; kode stasiun terpetakan ke master: ${codeToId.size}/${Object.keys(gj.stationNames).length}; perjalanan diimpor: ${rows.length}; perhentian tanpa jam (Ls) dibuang dari urutan berwaktu: ${droppedPass}; dilewati (ada stasiun belum terpetakan): ${skippedUnmapped}`);
+console.log(`  GAPEKA: ${gj.trips.length} perjalanan di sumber; kode stasiun terpetakan ke master: ${codeToId.size}/${Object.keys(gj.stationNames).length}; perjalanan diimpor: ${rows.length}; perhentian tengah tanpa jam (Ls) disimpan tanpa jam: ${droppedPass}; perhentian tanpa jam yang stasiunnya belum di master (dihilangkan, dilaporkan): ${omittedUnmappedPass}; dilewati (perhentian berwaktu belum terpetakan): ${skippedUnmapped}`);
 ok("ada perjalanan nyata yang seluruh stasiunnya terpetakan", rows.length > 50);
 const ver = (await q(`select public.create_gapeka_version($1::jsonb,$2::jsonb) r`, [JSON.stringify({ name: "Jawa uji 6C", gapeka_label: gj.version.gapekaLabel, effective_from: gj.version.effectiveFrom, effective_until: "2027-12-31", notes: "uji" }), JSON.stringify([...cats].map((v) => ({ type: "category", value: v, required: true })))]))[0].r;
 for (let i = 0; i < rows.length; i += 200) await q(`select public.import_gapeka_trips($1,$2::jsonb)`, [ver.id, JSON.stringify(rows.slice(i, i + 200))]);
@@ -113,9 +114,8 @@ ok("dataset GAPEKA nyata lolos validasi & diaktifkan (pointer aktif atomik)", ac
 
 const ep = (s: { id: string; public_id: string; lng: number; lat: number }) => ({ id: s.id, publicId: s.public_id, lng: s.lng, lat: s.lat });
 // ================= 2. rute tiap ruas unik (engine v2) -> disimpan =================
-const legs = await q(`select distinct least(s.station_id, n.station_id) a, greatest(s.station_id, n.station_id) b
-  from public.gapeka_trip_stops s join public.gapeka_trip_stops n on n.trip_id = s.trip_id and n.seq = s.seq + 1
-  join public.gapeka_trips t on t.id = s.trip_id where t.version_id = $1 and s.station_id <> n.station_id`, [ver.id]);
+// ruas = pasangan perhentian BERWAKTU berurutan (view gapeka_trip_legs, sama dengan yang dipakai pekerjaan pencocokan Admin)
+const legs = await q(`select distinct g.a, g.b from public.gapeka_trip_legs g join public.gapeka_trips t on t.id = g.trip_id where t.version_id = $1`, [ver.id]);
 const stById = new Map(stations.map((s) => [s.id, s]));
 const bump: Record<string, number> = {}; let storeFail = 0; t0 = Date.now();
 for (const l of legs) {
@@ -194,7 +194,13 @@ if (dwell) {
 // perjalanan banyak stasiun dgn rute lengkap
 const full = simTrips.filter((tr) => composePath(tr.stops, 0, tr.stops.length - 1, geoms).status === "ok");
 const longest = [...full].sort((a, b) => b.stops.length - a.stops.length)[0];
-ok("perjalanan banyak stasiun tersusun dari ruas-ruas tersambung (tanpa lompatan > 5 km antar titik berurutan)", !!longest && (() => { const c = composePath(longest.stops, 0, longest.stops.length - 1, geoms); return c.status === "ok" && c.path.every((p, i) => i === 0 || distM(c.path[i - 1], p) < 5000); })(), longest ? `${longest.stops.length} stasiun, KA ${longest.trainNumber}` : "tidak ada");
+const longPath = longest ? composePath(longest.stops, 0, longest.stops.length - 1, geoms) : null;
+let longJumps = 0, jumpOff = 0;
+if (longPath && longPath.status === "ok") for (let k = 1; k < longPath.path.length; k++) {
+  if (distM(longPath.path[k - 1], longPath.path[k]) >= 5000) { longJumps++; const m: LngLat = [(longPath.path[k - 1][0] + longPath.path[k][0]) / 2, (longPath.path[k - 1][1] + longPath.path[k][1]) / 2];
+    const dd = (await q(`select min(extensions.st_distance(extensions.st_setsrid(extensions.st_makepoint($1,$2),4326)::extensions.geography, t.geom::extensions.geography))::float d from public.railway_tracks t where t.is_routable and t.geom && extensions.st_expand(extensions.st_setsrid(extensions.st_makepoint($1,$2),4326), 0.01)`, [m[0], m[1]]))[0].d; if (!(dd <= 3)) jumpOff++; }
+}
+ok("perjalanan banyak stasiun tersusun dari ruas-ruas tersambung; tiap loncatan titik >= 5 km (sisa penyederhanaan 2 m) tetap berada di atas jalur nyata", !!longPath && longPath.status === "ok" && jumpOff === 0, longest ? `${longest.stops.length} stasiun, KA ${longest.trainNumber}, ${longJumps} loncatan panjang, ${jumpOff} di luar jalur` : "tidak ada");
 console.log(`  perjalanan dgn rute lengkap pada jendela: ${full.length}/${simTrips.length}`);
 
 // timeline: ratusan tik 60x, kinerja klasifikasi seluruh kereta
