@@ -50,3 +50,19 @@ Rekursi tak terbatas `drawRoute` ↔ `fetchGeoms` saat geometri masih dimuat (ha
 - Pencarian hanya mencakup KA pada jendela waktu yang dimuat (bukan seluruh dataset).
 - Uji pengguna masuk/API terautentikasi dan Android low-end tidak dapat dilakukan di sandbox.
 - Payload jendela belum difilter per viewport.
+
+
+## Pembaruan 2026-12-23 — bukti dengan data nyata (replika lokal)
+`scripts/db-tests/sim-real.mts` (PGlite+PostGIS; TIDAK menyentuh Supabase): jalur OSM nyata (8.971 routable) + master stasiun v4.8 (1.051 stasiun dimuat; koordinat tak tepercaya = NULL) +
+GAPEKA Jawa nyata dari PDF (`pdf-to-interchange`) → dataset divalidasi & diaktifkan → ruas dicocokkan engine v2 → jendela publik → klasifikasi/posisi simulasi. **35/35 lulus.**
+- 2.089 perjalanan di sumber; 439/466 kode stasiun terpetakan ke master; 1.714 perjalanan diimpor (375 dilewati karena ada stasiun belum terpetakan); 342 ruas unik: 311 matched, sisanya unmatched/needs_review (koordinat stasiun kosong, tidak menempel jalur, tak ada jalur) — tidak ada garis pengganti.
+- Jendela 08:00 WIB (Selasa): 374 KA → 77 dalam perjalanan, 48 di stasiun, 42 selesai, 195 terjadwal, 12 Unresolved Route (9 koordinat stasiun kosong, 3 rute belum tervalidasi). 148/374 punya rute lengkap.
+- Posisi hasil interpolasi: 200 titik pada 40 KA, maks 1,84 m dari geometri jalur tervalidasi; perjalanan 28 stasiun (KA 131) tersusun dari ruas bersambung tanpa lompatan > 5 km.
+- Berhenti/berangkat (dwell), Scheduled→Completed, jadwal tidak lengkap & di luar masa berlaku → Data Unavailable, tidak ada status Delayed.
+- Perubahan versi dataset jalur: versi snapshot berubah, hasil rute terkait otomatis usang (pemicu DB), geometri usang tidak lagi disajikan publik, KA berubah menjadi Unresolved Route; setelah dicocokkan ulang dengan versi baru kembali usable.
+- Kinerja klasifikasi: 374 KA = 1,5 ms/tik (Node). Mode Lite/selective rendering 6a–6c tidak diubah (Chromium 29/29, termasuk uji ulang).
+
+**Temuan penting (perlu keputusan):** GAPEKA Jawa nyata berisi 13.150 perhentian "Ls" (dilewati) tanpa jam. Validator `validate_gapeka_version` menolak perhentian tengah tanpa waktu (TIME_ORDER, 2.531 galat), sehingga
+dataset nyata TIDAK bisa divalidasi apa adanya. Di uji ini perhentian tanpa jam dibuang dari urutan berwaktu (tanpa karangan jam; rute antar perhentian berwaktu tetap mengikuti geometri). Konverter/validator produksi belum diubah.
+
+**Belum terbukti:** Supabase nyata (data jalur/GAPEKA/stasiun belum ada di production), Sumatra (PDF -layout tidak ada), Android RAM 2–3 GB (tidak bisa diuji di sandbox; hanya CPU Node & Chromium desktop), 27 kode stasiun GAPEKA belum terpetakan.
