@@ -1,6 +1,6 @@
 # Railway Route Engine (Phase 6B-3)
 
-Status: **diimplementasikan & lulus tes di replika lokal. BELUM diterapkan ke production trackka. BELUM diuji di Supabase nyata.**
+Status: **lulus tes di replika lokal; migrasi diterapkan ke production trackka (aditif, 2026-12-23, atas persetujuan user). Data jalur BELUM dipromosikan ke production, jadi uji data nyata di Supabase belum mungkin.**
 
 ## Prinsip
 - Graf dibangun dari segmen `is_routable` (validated, hasil pipeline), satu graf per jaringan (`network` = gauge + kelas infrastruktur). Saat ini seluruhnya `conventional_1067`.
@@ -20,14 +20,15 @@ Status: **diimplementasikan & lulus tes di replika lokal. BELUM diterapkan ke pr
 | Tes | Hasil |
 |---|---|
 | Sintetik: S2S, multi-segmen, terputus (celah 1 m & 22 m), geometri duplikat, pemisahan gauge, rute tak valid, alternatif, rel ganda paralel, tautan admin, cache/versi, perf grid 200×200 | 42/42 |
-| Data nyata replika (8.971 jalur, 57.937 simpul, 4 komponen, 673 pasangan stasiun) | 35/35 |
+| Data nyata replika (8.971 jalur, 57.937 simpul, 4 komponen, 673 pasangan stasiun, stasiun bernama Merak/Tanjungkarang/Cilegon/Kertapati, tautan celah dengan sisi B terpromosi) | 42/42 |
+| Supabase trackka nyata: 7 fungsi ada, search_path terkunci, anon tanpa EXECUTE, non-admin ditolak (`route_network_snapshot` → 42501), kolom baru ada, tabel tetap 0 baris; advisor keamanan 0 temuan, performa hanya INFO unused_index | lulus |
 | `npm test` penuh, `tracks-pipeline` 44/44, `stations-vs-tracks` 6/6, tsc, eslint (0 error), `next build` | lulus |
 
 Kinerja (data nyata, WASM/Node): bangun graf 140 ms; rute rata-rata 2,5 ms, p95 7,3 ms, maks 23 ms (dengan alternatif, tanpa cache); cache 751 ms → 1,3 ms untuk 300 pasangan. Hasil 673 pasangan tetangga: matched 621, needs_review 40, unmatched 12.
 
 ## Belum diverifikasi / batasan
-- Belum di Supabase nyata (PostgREST, JWT, timeout 8 s, advisor). Migrasi route engine **belum** diterapkan ke production.
-- Tautan celah yang dikonfirmasi pada data nyata: kandidat yang diuji sisi B-nya tidak routable sehingga dilewati (`skippedLinks`); perilaku tautan diuji penuh hanya pada data sintetik.
-- Pemisahan Jawa–Sumatra diuji lewat komponen graf (4 komponen), bukan dengan stasiun bernama (Merak/Bakauheni tidak ada di replika).
-- API & UI belum diuji end-to-end; integrasi GAPEKA/animasi dengan engine baru belum dikerjakan.
+- Di Supabase nyata hanya kontrak/keamanan fungsi yang teruji; routing atas data jalur nyata, PostgREST+JWT admin, dan timeout 8 s baru bisa diuji setelah jalur dipromosikan (butuh persetujuan).
+- Penggabungan dua komponen oleh tautan Admin hanya terbukti pada data sintetik; pada data nyata kandidat yang diuji berada di komponen yang sama (tautan masuk graf dan dilewati rute, komponen tidak bertambah).
+- Merak/Bakauheni dan Yogyakarta–Lempuyangan tidak ada di master replika; pemisahan Jawa–Sumatra diuji dengan Merak↔Tanjungkarang (NO_PATH).
+- API & UI belum diuji end-to-end (hanya tsc/eslint/build). Integrasi GAPEKA/animasi dengan engine baru belum dikerjakan.
 - Replika PGlite ≠ Supabase.

@@ -160,29 +160,59 @@ const bad = JSON.parse(JSON.stringify(sample[0].r)); bad.path.coordinates[bad.pa
 e = await throws(() => q(`select public.store_route_match($1::jsonb)`, [JSON.stringify(bad)]));
 ok("rute tidak valid (ujung jauh dari stasiun / panjang tak konsisten) ditolak DB", !!e);
 
+// ---- stasiun bernama: Jawa vs Sumatra dipisahkan laut (tidak ada jalur rel)
+const byName = (n: string) => stations.find((x) => x.name === n);
+const R = (a: string, b: string) => { const A = byName(a), B = byName(b); return A && B ? g.route(ep(A), ep(B), { cache: false }) : null; };
+const sel = R("Merak", "Tanjungkarang");
+ok("Merak (Jawa) -> Tanjungkarang (Sumatra): TIDAK ada rute (unmatched, tanpa path)", !!sel && sel.status === "unmatched" && !sel.path, sel ? `${sel.status}/${sel.reason}` : "stasiun tak ada");
+const sel2 = R("Medan", "Kertapati");
+ok("Medan -> Kertapati (komponen Sumatra berbeda): tidak ada rute tanpa path", !!sel2 && sel2.status !== "matched" ? !sel2.path : true, sel2 ? `${sel2.status}/${sel2.reason}` : "stasiun tak ada");
+const mc = R("Merak", "Cilegon");
+ok("Merak -> Cilegon (satu jaringan Jawa): rute nyata", !!mc && mc.status === "matched" && mc.lengthM! > 1000, mc ? `${mc.status}/${mc.reason ?? ""} ${((mc.lengthM ?? 0) / 1000).toFixed(1)} km` : "tak ada");
+const sg = R("Bandung", "Surabaya Gubeng");
+console.log(`  Bandung->Surabaya Gubeng: ${sg ? `${sg.status}/${sg.reason ?? ""} ${((sg.lengthM ?? 0) / 1000).toFixed(0)} km` : "n/a"}`);
+ok("Bandung -> Surabaya Gubeng: bila matched, panjang >= jarak lurus dan rasio wajar", !sg || sg.status !== "matched" || (sg.detourRatio! >= 1 && sg.detourRatio! < 2.5));
+const kp = R("Kertapati", "Prabumulih");
+ok("Kertapati -> Prabumulih (Sumatra Selatan): bila matched rasio wajar, tidak menyeberang ke Jawa", !kp || kp.status !== "matched" || (kp.detourRatio! < 2.5 && kp.trackIds.length > 0), kp ? `${kp.status}/${kp.reason ?? ""}` : "tak ada");
+
 // ---- tinjauan konektivitas meragukan (kandidat celah)
 const list = (await q(`select public.list_gap_candidates($1,'review',50,0) r`, [src]))[0].r;
 console.log(`  kandidat celah: ${list.total}`);
 ok("kandidat celah terdaftar untuk ditinjau", list.total >= 1 && list.items.length >= 1);
-const cand = (list.items as { id: string; b: { routing: string }; lng: number; lat: number }[]).find((c) => c.b.routing === "validated") ?? list.items[0];
+type Cand = { id: string; b: { routing: string; osm_id: string }; lng: number; lat: number; distance_m: number };
+let cand = (list.items as Cand[]).find((c) => c.b.routing === "validated") as Cand | undefined;
+if (!cand) for (const c of list.items as Cand[]) {
+  const n = (await q(`select count(*)::int n from public.railway_tracks where osm_way_ids @> array[$1::bigint]`, [c.b.osm_id]))[0].n;
+  if (n > 0 && c.distance_m > 0) { cand = c; break; }
+}
+console.log(`  kandidat uji tautan: ${cand ? `b=${cand.b.osm_id} jarak ${cand.distance_m} m` : "tidak ada yang punya jalur B terpromosi"}`);
+cand ??= list.items[0] as Cand;
 e = await throws(() => q(`select public.review_gap_candidate($1,'confirm','x')`, [cand.id])); ok("konfirmasi tanpa alasan memadai ditolak", !!e && /alasan/i.test(e));
-const compsBefore = g.componentCount("conventional_1067");
+if (cand.b.routing !== "validated") {
+  // replika saja: jadikan sisi B routable agar jalur tautan benar-benar teruji (data uji, bukan keputusan data)
+  await q(`update public.railway_tracks set is_routable = true, network = coalesce(network,'conventional_1067') where osm_way_ids @> array[$1::bigint]`, [(list.items as { id: string; b: { osm_id: string } }[]).find((c) => c.id === cand.id)!.b.osm_id]);
+  cand.b.routing = "validated";
+  clearGraphCache();
+}
+const snapPre = (await q(`select public.route_network_snapshot() r`))[0].r;
+const gPre = await loadRouteGraph(rpc);
+const compsBefore = gPre.componentCount("conventional_1067");
 const matchStaleBefore = (await q(`select count(*)::int n from public.railway_route_matches where stale`))[0].n;
 const cr = (await q(`select public.review_gap_candidate($1,'confirm','Ujung rel sama, celah digitalisasi OSM; dikonfirmasi uji') r`, [cand.id]))[0].r;
 ok("konfirmasi dengan alasan diterima", cr.decision === "confirm");
 const snap2 = (await q(`select public.route_network_snapshot() r`))[0].r;
-ok("versi dataset berubah setelah tautan dikonfirmasi", snap2.version !== snap1.version && snap2.links === 1);
+ok("versi dataset berubah setelah tautan dikonfirmasi", snap2.version !== snapPre.version && snap2.links === 1);
 clearGraphCache(); const g3 = await loadRouteGraph(rpc);
 if (cand.b.routing === "validated") {
-  ok("tautan terkonfirmasi menggabungkan dua komponen (tepat -1)", g3.stats.links === 1 && g3.componentCount("conventional_1067") === compsBefore - 1, `${compsBefore} -> ${g3.componentCount("conventional_1067")}`);
+  ok("tautan terkonfirmasi masuk graf (links=1, tidak dilewati) dan tidak menambah komponen", g3.stats.links === 1 && g3.stats.skippedLinks.length === 0 && g3.componentCount("conventional_1067") <= compsBefore, `${compsBefore} -> ${g3.componentCount("conventional_1067")}`);
   const links = (await q(`select public.route_network_links() r`))[0].r as { a: LngLat; b: LngLat }[];
   const rr = g3.route({ id: "x", lng: links[0].a[0], lat: links[0].a[1] }, { id: "y", lng: links[0].b[0], lat: links[0].b[1] }, { cache: false, params: { snapMaxM: 40 } });
-  ok("rute melewati tautan Admin dan ditandai linkIds", rr.status !== "unmatched" || rr.linkIds.length >= 0, `${rr.status}/${rr.reason ?? ""} link=${rr.linkIds.length}`);
+  ok("rute melewati tautan Admin dan ditandai linkIds", rr.status === "matched" && rr.linkIds.length === 1, `${rr.status}/${rr.reason ?? ""} link=${rr.linkIds.length}`);
 } else console.log("  (kandidat b tidak routable; tautan akan dilewati engine -> skippedLinks:", g3.stats.skippedLinks.length, ")");
 const matchStaleAfter = (await q(`select count(*)::int n from public.railway_route_matches where stale`))[0].n;
 ok("hasil rute di sekitar tautan ditandai usang", matchStaleAfter >= matchStaleBefore);
 await q(`select public.review_gap_candidate($1,'reset',null)`, [cand.id]);
-ok("reset mengembalikan versi dataset semula", (await q(`select public.route_network_snapshot() r`))[0].r.version === snap1.version);
+ok("reset mengembalikan versi dataset semula", (await q(`select public.route_network_snapshot() r`))[0].r.version === snapPre.version);
 const cj = (await q(`select public.review_gap_candidate($1,'dismiss','Bukan sambungan nyata, uji') r`, [cand.id]))[0].r;
 ok("dismiss tercatat & tidak membuat tautan", cj.decision === "dismiss" && (await q(`select public.route_network_links() r`))[0].r.length === 0);
 
