@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { imageForAi, uploadPhoto } from "@/lib/sensus/photo-client";
 import { MODULE_LABEL, PAYLOAD, SENSUS_MODULES, type SensusModule } from "@/lib/sensus/schemas";
 
 const LABEL: Record<string, string> = {
@@ -30,12 +31,36 @@ export function SensusWizard() {
   const [source, setSource] = useState("");
   const [note, setNote] = useState("");
   const [observedOn, setObservedOn] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [rights, setRights] = useState<"own" | "licensed" | "permission" | "unknown">("own");
+  const [ai, setAi] = useState<{ fields: Record<string, { value: unknown; confidence: number; evidence: string }>; ambiguities: string[] } | null>(null);
+  const [aiMsg, setAiMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string; login?: boolean } | null>(null);
   // Satu kunci per percobaan pengajuan: klik ganda / ulang jaringan tidak membuat entri ganda.
   const idemKey = useRef<string | null>(null);
 
   const fields = useMemo(() => Object.keys(PAYLOAD[mod].shape), [mod]);
+
+  async function askAi() {
+    if (!files[0]) return;
+    setBusy(true); setAi(null); setAiMsg(null);
+    try {
+      const res = await fetch("/api/sensus/ai/extract", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ module: mod, imageBase64: await imageForAi(files[0]) }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.status === 401) setAiMsg("Masuk dulu untuk memakai bantuan AI.");
+      else if (!res.ok) setAiMsg(j.error ?? "AI gagal.");
+      else setAi(j.proposal);
+    } catch { setAiMsg("AI gagal diproses. Isi manual."); }
+    setBusy(false);
+  }
+  function applyAiField(k: string, v: unknown) {
+    setValues((cur) => ({ ...cur, [k]: Array.isArray(v) ? v.join(", ") : String(v) }));
+    setUnknown((u) => { const n = new Set(u); n.delete(k); return n; });
+  }
 
   async function send(submit: boolean) {
     setBusy(true);
@@ -60,7 +85,13 @@ export function SensusWizard() {
         const detail = Array.isArray(j.issues) ? ": " + j.issues.map((i: { message: string }) => i.message).join("; ") : "";
         setMsg({ kind: "err", text: (j.error ?? "Gagal mengirim.") + detail });
       } else {
-        setMsg({ kind: "ok", text: `${submit ? "Terkirim" : "Draft tersimpan"}: ${j.public_id}. ${submit ? "Menunggu tinjauan Admin." : ""}` });
+        const failed: string[] = [];
+        for (const f of files) {
+          const r = await uploadPhoto(j.id, f, { rights });
+          if (!r.ok) failed.push(r.error);
+        }
+        setMsg({ kind: failed.length ? "err" : "ok", text: `${submit ? "Terkirim" : "Draft tersimpan"}: ${j.public_id}. ${submit ? "Menunggu tinjauan Admin." : ""}${failed.length ? " Foto gagal: " + failed.join(" | ") : ""}` });
+        setFiles([]);
         setValues({}); setUnknown(new Set()); setSource(""); setNote(""); setObservedOn(""); idemKey.current = null;
       }
     } catch {
@@ -124,6 +155,44 @@ export function SensusWizard() {
         </label>
       </div>
 
+      <div className="flex flex-col gap-2">
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Foto (opsional, maks 6)
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple
+            onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 6))} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Hak atas foto
+          <select className={input} value={rights} onChange={(e) => setRights(e.target.value as typeof rights)}>
+            <option value="own">Foto saya sendiri</option>
+            <option value="licensed">Berlisensi</option>
+            <option value="permission">Dengan izin pemilik</option>
+            <option value="unknown">Tidak diketahui</option>
+          </select>
+        </label>
+        {files.length > 0 && (
+          <button type="button" disabled={busy} onClick={() => void askAi()} className="self-start rounded border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700">
+            Bantu isi dari foto pertama (AI)
+          </button>
+        )}
+        {aiMsg && <p role="status" className="text-sm text-red-700">{aiMsg}</p>}
+        {ai && (
+          <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950">
+            <p className="font-medium">Usulan AI — periksa sendiri, tidak terisi otomatis</p>
+            <ul className="mt-2 flex flex-col gap-1">
+              {Object.entries(ai.fields).map(([k, f]) => (
+                <li key={k} className="flex flex-wrap items-center gap-2">
+                  <span>{LABEL[k] ?? k}: <strong>{Array.isArray(f.value) ? f.value.join(", ") : String(f.value)}</strong> ({Math.round(f.confidence * 100)}%{f.evidence ? ` · ${f.evidence}` : ""})</span>
+                  <button type="button" className="underline" onClick={() => applyAiField(k, f.value)}>Pakai</button>
+                </li>
+              ))}
+              {Object.keys(ai.fields).length === 0 && <li>AI tidak menemukan data yang jelas terbaca.</li>}
+            </ul>
+            {ai.ambiguities.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs">{ai.ambiguities.map((a) => <li key={a}>{a}</li>)}</ul>}
+          </div>
+        )}
+        <p className="text-xs text-zinc-500">Foto dikecilkan dan metadata (termasuk lokasi GPS) dihapus di perangkat Anda sebelum diunggah. Foto baru tampil publik setelah pengajuan diterima dan disetujui Admin.</p>
+      </div>
       {msg && (
         <p role="status" className={`text-sm ${msg.kind === "ok" ? "text-green-700" : "text-red-700"}`}>
           {msg.text} {msg.login && <Link href="/login" className="underline">Masuk</Link>}
@@ -137,7 +206,7 @@ export function SensusWizard() {
           Simpan draft
         </button>
       </div>
-      <p className="text-xs text-zinc-500">Nama tampilan profil Anda akan ditampilkan sebagai kontributor pada data yang diterima. Foto dan bantuan AI menyusul pada tahap berikutnya.</p>
+      <p className="text-xs text-zinc-500">Nama tampilan profil Anda akan ditampilkan sebagai kontributor pada data yang diterima. </p>
     </form>
   );
 }

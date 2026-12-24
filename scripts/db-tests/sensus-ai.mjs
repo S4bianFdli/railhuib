@@ -1,0 +1,22 @@
+// Uji tabel sensus_ai_runs (7.7) pada replika lokal. TIDAK menyentuh Supabase / NVIDIA.
+import { makeDb } from './lib/local-db.mjs';
+const res = []; const ok = (n, v, x = '') => { res.push(v); console.log((v ? 'PASS ' : 'FAIL ') + n + (x ? '  [' + String(x).slice(0, 200) + ']' : '')); };
+const { db, log } = await makeDb();
+ok('semua migrasi diterapkan', log.every((l) => l[0] === 'ok'), log.filter((l) => l[0] !== 'ok').map((l) => l.join(' ')).join('; '));
+const A = '00000000-0000-0000-0000-0000000000a1', U1 = '00000000-0000-0000-0000-0000000000b1', U2 = '00000000-0000-0000-0000-0000000000b2';
+await db.exec(`insert into auth.users (id,email) values ('${A}','a@t.l'),('${U1}','u1@t.l'),('${U2}','u2@t.l'); update public.user_roles set role='admin' where user_id='${A}';`);
+const as = async (uid, role = 'authenticated') => { await db.exec(`reset role; select set_config('request.jwt.claim.sub','${uid ?? ''}',false); set role ${role};`); };
+const q = async (sql, p) => (await db.query(sql, p)).rows;
+const throws = async (fn) => { try { await fn(); return null; } catch (e) { return e.message; } };
+const h = (n) => n.toString(16).padStart(64, '0');
+const run = (n, uid) => q(`insert into public.sensus_ai_runs (module, provider, model, prompt_version, input_hash, output, status ${uid ? ',requested_by' : ''}) values ('locomotive','nvidia-nim','m','v1',$1,'{"fields":{}}'::jsonb,'ok' ${uid ? ",'" + uid + "'" : ''}) returning id`, [h(n)]);
+await as(U1); await run(1); ok('pengguna mencatat proses AI miliknya', true);
+let e = await throws(() => run(2, U2)); ok('tidak dapat mencatat atas nama orang lain', !!e);
+for (let i = 2; i <= 20; i++) await run(i);
+e = await throws(() => run(99)); ok('kuota 20/24 jam ditegakkan di database', !!e && /20 pemakaian/.test(e));
+await as(U2); ok('akun lain tidak melihat catatan U1', (await q(`select id from public.sensus_ai_runs`)).length === 0);
+await as(A); ok('admin melihat semua catatan', (await q(`select id from public.sensus_ai_runs`)).length === 20);
+await as(null, 'anon'); e = await throws(() => q(`select id from public.sensus_ai_runs`)); ok('anon tidak punya akses', !!e);
+await as(U1); const upd = await db.query(`update public.sensus_ai_runs set status='error'`).catch((x) => ({ err: x })); ok('UPDATE oleh pengguna ditolak (tanpa hak update)', !!upd.err);
+await as(A); ok('tabel entitas tidak tersentuh oleh AI', (await q(`select count(*)::int n from public.locomotives`))[0].n === 0);
+const f = res.filter((v) => !v).length; console.log(f ? `${f} GAGAL` : `semua ${res.length} lulus`); process.exit(f ? 1 : 0);

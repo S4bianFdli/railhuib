@@ -7,11 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx scripts/tests/sensus-schemas.test.ts && tsx scripts/tests/stations-schema.test.ts && tsx scripts/tests/import-stations.test.ts && tsx scripts/tests/import-trackka.test.ts && tsx scripts/tests/candidates.test.ts && tsx scripts/tests/import-tracks.test.ts && tsx scripts/tests/railway-resources.test.ts && tsx scripts/tests/gapeka-interchange.test.ts && tsx scripts/tests/gapeka-parser.test.ts && tsx scripts/tests/sim.test.ts && tsx scripts/tests/route-match.test.ts && tsx scripts/tests/sim-legs.test.ts && tsx scripts/tests/sim-6c.test.ts && tsx scripts/tests/tracks-import-client.test.ts && tsx scripts/tests/route-engine.test.ts && tsx scripts/tests/sim-reliability.test.mts",
+    "test": "tsx scripts/tests/sensus-schemas.test.ts && tsx scripts/tests/sensus-ai.test.ts && tsx scripts/tests/stations-schema.test.ts && tsx scripts/tests/import-stations.test.ts && tsx scripts/tests/import-trackka.test.ts && tsx scripts/tests/candidates.test.ts && tsx scripts/tests/import-tracks.test.ts && tsx scripts/tests/railway-resources.test.ts && tsx scripts/tests/gapeka-interchange.test.ts && tsx scripts/tests/gapeka-parser.test.ts && tsx scripts/tests/sim.test.ts && tsx scripts/tests/route-match.test.ts && tsx scripts/tests/sim-legs.test.ts && tsx scripts/tests/sim-6c.test.ts && tsx scripts/tests/tracks-import-client.test.ts && tsx scripts/tests/route-engine.test.ts && tsx scripts/tests/sim-reliability.test.mts",
     "postinstall": "node scripts/copy-maplibre-worker.mjs",
     "prebuild": "node scripts/copy-maplibre-worker.mjs",
     "predev": "node scripts/copy-maplibre-worker.mjs",
-    "test:db": "node scripts/db-tests/sensus-rls.mjs && node scripts/db-tests/sensus-match.mjs && node scripts/db-tests/sensus-accept.mjs && node scripts/db-tests/sensus-community.mjs && node scripts/db-tests/tracks-pipeline.mjs && node scripts/db-tests/stations-vs-tracks.mjs && echo \"route-engine.mts: jalankan manual (butuh TRACKS_GEOJSON & STATIONS_JSON)\""
+    "test:db": "node scripts/db-tests/sensus-rls.mjs && node scripts/db-tests/sensus-match.mjs && node scripts/db-tests/sensus-accept.mjs && node scripts/db-tests/sensus-community.mjs && node scripts/db-tests/sensus-photos.mjs && node scripts/db-tests/sensus-ai.mjs && node scripts/db-tests/tracks-pipeline.mjs && node scripts/db-tests/stations-vs-tracks.mjs && echo \"route-engine.mts: jalankan manual (butuh TRACKS_GEOJSON & STATIONS_JSON)\""
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
