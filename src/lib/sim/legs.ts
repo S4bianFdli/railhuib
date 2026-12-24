@@ -38,7 +38,7 @@ export function shouldUseLite(s: LiteSignals): boolean {
   if (s.override === "0") return false;
   if (s.saveData) return true;
   if (s.effectiveType && ["slow-2g", "2g", "3g"].includes(s.effectiveType)) return true;
-  if (s.deviceMemory !== undefined && s.deviceMemory <= 2) return true;
+  if (s.deviceMemory !== undefined && s.deviceMemory <= 4) return true; // Chrome membulatkan (3 GB dilaporkan 2 atau 4): ≤4 mencakup perangkat 2–3 GB
   if (s.cores !== undefined && s.cores <= 2) return true;
   return false;
 }

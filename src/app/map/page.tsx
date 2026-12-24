@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { StationMap } from "./station-map";
+import { MapLoader } from "./map-loader";
 
 export const metadata: Metadata = { title: "Peta stasiun — RailHub" };
 
@@ -16,7 +16,7 @@ export default function MapPage() {
         </div>
         <Link href="/" className="text-sm underline">Beranda</Link>
       </header>
-      <StationMap />
+      <MapLoader />
     </main>
   );
 }

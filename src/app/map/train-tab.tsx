@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import type { SimActions, SimStatus } from "./sim-controller";
 import { SPEEDS, fmtHms } from "@/lib/sim/clock";
 import { STATUS_LABEL, type Status } from "@/lib/sim/state";
@@ -121,18 +121,12 @@ export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: Si
       <p className="text-[11px] text-zinc-500">Pencarian mencakup KA pada jendela waktu simulasi yang dimuat; ubah jam/tanggal untuk KA lain.</p>
       <ul className="flex flex-col gap-1" aria-label="Daftar kereta">
         {rows.slice(0, LIST_CAP).map((it) => (
-          <li key={it.key}>
-            <button type="button" onClick={() => { actions.select(it.key); actions.focus(it.key); }}
-              className={`w-full rounded-lg px-3 py-2 text-left ${it.key === sim.selectedKey ? "bg-zinc-700 ring-1 ring-blue-500" : "bg-zinc-800"}`}>
-              <span className="flex items-center justify-between gap-2">
-                <span className="font-medium">KA {it.trip.trainNumber}{it.trip.trainName ? ` · ${it.trip.trainName}` : ""}</span>
-                <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${BADGE[it.info.status]}`}>{STATUS_LABEL[it.info.status]}</span>
-              </span>
-              <span className="block text-xs text-zinc-400">
-                {it.trip.stops[it.info.origin]?.name} {stopTime(it.trip.stops[it.info.origin])} → {it.trip.stops[it.info.destination]?.name} {t(it.trip.stops[it.info.destination].arr ?? it.trip.stops[it.info.destination].dep)}
-              </span>
-            </button>
-          </li>
+          <Row
+            key={it.key} k={it.key} selected={it.key === sim.selectedKey} status={it.info.status}
+            title={`KA ${it.trip.trainNumber}${it.trip.trainName ? ` · ${it.trip.trainName}` : ""}`}
+            route={`${it.trip.stops[it.info.origin]?.name} ${stopTime(it.trip.stops[it.info.origin])} → ${it.trip.stops[it.info.destination]?.name} ${t(it.trip.stops[it.info.destination].arr ?? it.trip.stops[it.info.destination].dep)}`}
+            select={actions.select} focus={actions.focus}
+          />
         ))}
         {rows.length === 0 && <li className="p-2 text-xs text-zinc-400">Tidak ada kereta yang cocok.</li>}
         {rows.length > LIST_CAP && <li className="p-1 text-center text-xs text-zinc-500">Menampilkan {LIST_CAP} dari {rows.length}. Persempit pencarian.</li>}
@@ -169,3 +163,21 @@ function Detail({ item, onClose, onFocus }: { item: TrainItem; onClose: () => vo
     </section>
   );
 }
+
+/** Baris daftar: memo atas nilai primitif agar detik berjalan tidak merender ulang puluhan baris yang tak berubah. */
+const Row = memo(function Row({ k, selected, status, title, route, select, focus }: {
+  k: string; selected: boolean; status: Status; title: string; route: string; select: (k: string | null) => void; focus: (k: string) => void;
+}) {
+  return (
+    <li>
+      <button type="button" onClick={() => { select(k); focus(k); }}
+        className={`w-full rounded-lg px-3 py-2 text-left ${selected ? "bg-zinc-700 ring-1 ring-blue-500" : "bg-zinc-800"}`}>
+        <span className="flex items-center justify-between gap-2">
+          <span className="font-medium">{title}</span>
+          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${BADGE[status]}`}>{STATUS_LABEL[status]}</span>
+        </span>
+        <span className="block text-xs text-zinc-400">{route}</span>
+      </button>
+    </li>
+  );
+});

@@ -13,5 +13,5 @@ export async function GET(request: NextRequest) {
   const supabase = await gapekaClient();
   const { data, error } = await supabase.rpc("route_match_geometries", { p_ids: ids });
   if (error) return gapekaDbError(error);
-  return Response.json({ routes: data }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } });
+  return Response.json({ routes: data }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=60" } });
 }

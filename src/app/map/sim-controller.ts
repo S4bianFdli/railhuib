@@ -3,6 +3,7 @@ import { pointAlong, type LngLat } from "@/lib/sim/route";
 import { composePath, decodeRunning, shouldUseLite, type Geoms, type RunningV2 } from "@/lib/sim/legs";
 import { SimClock, wibParts, fromWib, dayStartMs } from "@/lib/sim/clock";
 import { classifyTrain, datasetAvailability, type Availability, type Status } from "@/lib/sim/state";
+import { backoffMs, HttpError } from "@/lib/sim/net";
 import { filterTrains, instanceKey, overlappingNumbers, serviceDayStart, sortTrains, type TrainFilter, type TrainItem } from "@/lib/sim/filter";
 
 export type ActiveMeta = { name: string; gapeka_label: string | null; effective_from: string | null; effective_until: string | null; tripCount: number };
@@ -27,10 +28,14 @@ export type SimStatus = {
 const MIN_ZOOM = 8;
 const LITE_KEY = "railhub.lite";
 const CFG = {
-  normal: { maxMarkers: 250, tickMs: 1000, labels: true },
-  lite: { maxMarkers: 60, tickMs: 3000, labels: false },
+  // maxMarkers = titik kereta pada lapisan GPU (murah); labelMax = penanda DOM berlabel (mahal di perangkat lemah). KA terpilih selalu berlabel.
+  normal: { maxMarkers: 400, labelMax: 40, tickMs: 1000 },
+  lite: { maxMarkers: 120, labelMax: 0, tickMs: 3000 },
 };
 const GEOM_CACHE_MAX = 600;
+const COMPOSED_CACHE_MAX = 3000; // jalur gabungan per ruas; dibatasi agar RAM tidak tumbuh pada simulasi panjang
+const FETCH_TIMEOUT_MS = 12_000; // koneksi lambat/macet: jangan menggantung selamanya
+const ACTIVE_RECHECK_MS = 60_000; // dataset GAPEKA aktif dapat berganti saat halaman terbuka
 const FETCH_BATCH = 100;
 const BACK_S = 1800;
 const EMPTY: Record<Status, number> = { scheduled: 0, at_station: 0, in_transit: 0, completed: 0, unresolved_route: 0, data_unavailable: 0 };
@@ -47,6 +52,19 @@ export function detectLite(): boolean {
 }
 
 type Item = TrainItem & { startS: number; endS: number };
+type Mk = { marker: maplibregl.Marker; label: HTMLElement; dot: HTMLElement; lng: number; lat: number; labelOn: boolean; sel: boolean };
+
+async function getJson<T>(url: string, outer: AbortSignal): Promise<T> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(new DOMException("timeout", "TimeoutError")), FETCH_TIMEOUT_MS);
+  const onAbort = () => ctl.abort();
+  outer.addEventListener("abort", onAbort, { once: true });
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) { const ra = Number(r.headers.get("Retry-After")); throw new HttpError(r.status, Number.isFinite(ra) && ra > 0 ? ra : null); }
+    return (await r.json()) as T;
+  } finally { clearTimeout(timer); outer.removeEventListener("abort", onAbort); }
+}
 const sameSecond = (a: SimStatus, b: SimStatus) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -67,13 +85,20 @@ export class SimController {
   private geoms: Geoms = new Map();
   private pending = new Set<string>();
   private composed = new Map<string, LngLat[]>();
-  private markers = new Map<string, { marker: maplibregl.Marker; label: HTMLElement; dot: HTMLElement }>();
+  private markers = new Map<string, Mk>();
   private abort = new AbortController();
   private lite = detectLite();
   private last: SimStatus | null = null;
+  private dotSig = "";
   private selected: string | null = null;
   private selLegs = new Map<number, string>();
   private tickTimer: ReturnType<typeof setInterval> | null = null;
+  private activeTimer: ReturnType<typeof setInterval> | null = null;
+  private activeKey: string | null | undefined; // identitas dataset aktif yang sedang dipakai (public_id|activated_at)
+  private winFail = 0; // kegagalan beruntun muat jendela (untuk backoff)
+  private geoFail = 0;
+  private geoRetryAt = 0;
+  private hidden = false;
 
   constructor(private map: maplibregl.Map, private onStatus: (s: SimStatus) => void) {}
 
@@ -128,8 +153,23 @@ export class SimController {
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": "#dc2626", "line-width": 4, "line-opacity": 0.8 },
     });
+    // semua KA digambar sebagai SATU lapisan GeoJSON (GPU); hanya KA terpilih/label terbatas memakai penanda DOM
+    this.map.addSource("sim-trains", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    this.map.addLayer({
+      id: "sim-trains-dot", type: "circle", source: "sim-trains",
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 4, 12, 7],
+        "circle-color": ["case", ["==", ["get", "sel"], 1], "#1d4ed8", "#dc2626"],
+        "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
+      },
+    });
+    this.map.on("click", "sim-trains-dot", this.onDotClick);
+    this.map.on("mouseenter", "sim-trains-dot", this.onDotEnter);
+    this.map.on("mouseleave", "sim-trains-dot", this.onDotLeave);
     this.restartTick();
     this.map.on("moveend", this.onMove);
+    document.addEventListener("visibilitychange", this.onVisibility);
+    this.activeTimer = setInterval(() => { if (!this.hidden) void this.loadActive(); }, ACTIVE_RECHECK_MS);
     void this.loadActive();
     this.tick();
   }
@@ -137,24 +177,49 @@ export class SimController {
   stop() {
     this.abort.abort();
     if (this.tickTimer) clearInterval(this.tickTimer);
+    if (this.activeTimer) clearInterval(this.activeTimer);
     this.map.off("moveend", this.onMove);
+    this.map.off("click", "sim-trains-dot", this.onDotClick);
+    this.map.off("mouseenter", "sim-trains-dot", this.onDotEnter);
+    this.map.off("mouseleave", "sim-trains-dot", this.onDotLeave);
+    document.removeEventListener("visibilitychange", this.onVisibility);
     this.markers.forEach((m) => m.marker.remove());
     this.markers.clear();
+    this.items.clear(); this.geoms.clear(); this.composed.clear(); this.pending.clear();
   }
 
   private restartTick() {
     if (this.tickTimer) clearInterval(this.tickTimer);
-    this.tickTimer = setInterval(() => this.tick(), (this.lite ? CFG.lite : CFG.normal).tickMs);
+    this.tickTimer = this.hidden ? null : setInterval(() => this.tick(), (this.lite ? CFG.lite : CFG.normal).tickMs);
   }
   private onMove = () => this.tick();
+  private onDotClick = (e: maplibregl.MapLayerMouseEvent) => { const k = e.features?.[0]?.properties?.k; if (typeof k === "string") this.select(k); };
+  private onDotEnter = () => { this.map.getCanvas().style.cursor = "pointer"; };
+  private onDotLeave = () => { this.map.getCanvas().style.cursor = ""; };
+  /** Tab tersembunyi: hentikan tik/penggambaran (hemat CPU & baterai); jam simulasi tetap berbasis waktu dinding, jadi kembali sinkron saat tampil. */
+  private onVisibility = () => {
+    this.hidden = document.visibilityState === "hidden";
+    this.restartTick();
+    if (!this.hidden) { void this.loadActive(); this.tick(); }
+  };
 
   private async loadActive() {
+    let a: ActiveMeta | null;
     try {
-      const r = await fetch("/api/gapeka/active", { signal: this.abort.signal });
-      if (!r.ok) throw new Error();
-      this.active = ((await r.json()) as { active: ActiveMeta | null }).active;
-    } catch { if (!this.abort.signal.aborted) this.active = undefined; return; }
+      a = (await getJson<{ active: (ActiveMeta & { public_id?: string; activated_at?: string }) | null }>("/api/gapeka/active", this.abort.signal)).active;
+    } catch { if (!this.abort.signal.aborted && this.active === undefined) this.active = undefined; return; }
+    const key = a ? `${(a as { public_id?: string }).public_id ?? a.name}|${(a as { activated_at?: string }).activated_at ?? ""}` : null;
+    if (this.activeKey !== undefined && key !== this.activeKey) this.resetForDatasetChange();
+    this.activeKey = key; this.active = a;
     this.tick();
+  }
+
+  /** Dataset aktif berganti: buang SEMUA data turunan versi lama (jadwal, geometri, rute gabungan, penanda) agar tak ada campuran versi. */
+  private resetForDatasetChange() {
+    this.items = new Map(); this.geoms.clear(); this.composed.clear(); this.pending.clear();
+    this.cover = null; this.selected = null; this.total = 0; this.truncated = false; this.winFail = 0; this.geoFail = 0; this.geoRetryAt = 0;
+    this.markers.forEach((m) => m.marker.remove()); this.markers.clear();
+    this.drawRoute();
   }
 
   /** Muat jendela perjalanan di sekitar waktu simulasi bila waktu keluar dari jendela yang sudah dimuat. */
@@ -172,9 +237,7 @@ export class SimController {
     const p = wibParts(simMs);
     const day = dayStartMs(p.date);
     try {
-      const res = await fetch(`/api/gapeka/window?s=${p.s}&d=${p.dow}&ahead=${ahead}&back=${BACK_S}`, { signal: this.abort.signal });
-      if (!res.ok) throw new Error(String(res.status));
-      const d = decodeRunning((await res.json()) as RunningV2);
+      const d = decodeRunning(await getJson<RunningV2>(`/api/gapeka/window?s=${p.s}&d=${p.dow}&ahead=${ahead}&back=${BACK_S}`, this.abort.signal));
       const next = new Map<string, Item>();
       for (const t of d.trips) {
         const ds = serviceDayStart(day, t.baseS);
@@ -192,11 +255,12 @@ export class SimController {
       this.total = d.total; this.truncated = d.truncated;
       this.cover = { from: simMs - BACK_S * 1000, to: simMs + ahead * 1000 };
       this.composed.clear();
-      this.fetchErr = false;
+      this.fetchErr = false; this.winFail = 0;
     } catch (e) {
-      if ((e as Error).name === "AbortError") return;
-      this.fetchErr = true;
-      this.cover = { from: simMs, to: simMs + 15_000 }; // jangan memberondong server; coba lagi sebentar lagi
+      if (this.abort.signal.aborted) return;
+      this.fetchErr = true; this.winFail++;
+      const wait = backoffMs(this.winFail, e instanceof HttpError ? e.retryAfterS : null);
+      this.cover = { from: simMs, to: simMs + wait }; // backoff eksponensial: jangan memberondong server yang sedang kewalahan; data lama tetap dipakai
     } finally { this.fetching = false; }
     this.tick();
   }
@@ -208,20 +272,25 @@ export class SimController {
   }
 
   private async fetchGeoms(ids: string[]) {
+    if (Date.now() < this.geoRetryAt) return; // masih masa tunggu setelah kegagalan
     const todo = ids.filter((i) => !this.geoms.has(i) && !this.pending.has(i));
     if (!todo.length) return; // semua sudah dimuat/sedang dimuat: jangan memicu gambar ulang (hindari rekursi)
+    const gen = this.activeKey; // bila dataset berganti di tengah jalan, hasil lama dibuang
     for (let i = 0; i < todo.length; i += FETCH_BATCH) {
       const batch = todo.slice(i, i + FETCH_BATCH);
       batch.forEach((x) => this.pending.add(x));
       try {
-        const r = await fetch(`/api/routes/geometry?ids=${batch.join(",")}`, { signal: this.abort.signal });
-        if (!r.ok) throw new Error(String(r.status));
-        const routes = ((await r.json()) as { routes: Record<string, { c: LngLat[] }> }).routes;
+        const routes = (await getJson<{ routes: Record<string, { c: LngLat[] }> }>(`/api/routes/geometry?ids=${batch.join(",")}`, this.abort.signal)).routes;
+        if (gen !== this.activeKey) { batch.forEach((x) => this.pending.delete(x)); return; }
         if (this.geoms.size > GEOM_CACHE_MAX) { this.geoms.clear(); this.composed.clear(); }
         for (const id of batch) this.geoms.set(id, routes[id]?.c ?? null);
         batch.forEach((x) => this.pending.delete(x));
-      } catch {
-        setTimeout(() => batch.forEach((x) => this.pending.delete(x)), 15000);
+        this.geoFail = 0;
+      } catch (e) {
+        batch.forEach((x) => this.pending.delete(x)); // dicoba lagi pada tik berikutnya setelah masa tunggu (tidak ada ID menggantung)
+        if (this.abort.signal.aborted) return;
+        this.geoFail++; this.geoRetryAt = Date.now() + backoffMs(this.geoFail, e instanceof HttpError ? e.retryAfterS : null);
+        return;
       }
     }
     this.drawRoute();
@@ -246,6 +315,7 @@ export class SimController {
   }
 
   private tick() {
+    if (this.hidden) return;
     const simMs = this.clock.now();
     const wp = wibParts(simMs);
     this.ensureWindow(simMs);
@@ -257,7 +327,9 @@ export class SimController {
     const view = this.map.getBounds();
     const seen = new Set<string>();
     const need = new Set<string>();
-    let shown = 0, loading = 0;
+    let shown = 0, loading = 0, labeled = 0;
+    const feats: GeoJSON.Feature[] = [];
+    let sig = "";
 
     // klasifikasi: hanya dihitung ulang bila perlu (KA yang belum berangkat / sudah selesai tak dihitung tiap tik)
     for (const it of this.items.values()) {
@@ -273,7 +345,12 @@ export class SimController {
     if (zoomOk && avail.ok) {
       const draw = (it: Item, pos: LngLat | null, force: boolean) => {
         if (!pos || (!force && (!view.contains(pos) || shown >= cfg.maxMarkers))) return;
-        seen.add(it.key); shown++;
+        shown++;
+        const isSel = it.key === this.selected;
+        feats.push({ type: "Feature", properties: { k: it.key, sel: isSel ? 1 : 0 }, geometry: { type: "Point", coordinates: pos } });
+        sig += `${it.key}|${pos[0].toFixed(5)}|${pos[1].toFixed(5)}|${isSel ? 1 : 0};`;
+        if (!isSel && labeled >= cfg.labelMax) return; // titik GPU saja; tanpa penanda DOM
+        labeled++; seen.add(it.key);
         const text = `KA ${it.trip.trainNumber}${it.trip.trainName ? ` ${it.trip.trainName}` : ""}`;
         let m = this.markers.get(it.key);
         if (!m) {
@@ -288,12 +365,14 @@ export class SimController {
           el.title = `${text} — posisi simulasi berdasarkan jadwal GAPEKA, bukan GPS`;
           el.dataset.key = it.key;
           el.addEventListener("click", (e) => { e.stopPropagation(); this.select(it.key); });
-          m = { marker: new maplibregl.Marker({ element: el, anchor: "left" }).setLngLat(pos).addTo(this.map), label, dot };
+          m = { marker: new maplibregl.Marker({ element: el, anchor: "left" }).setLngLat(pos).addTo(this.map), label, dot, lng: pos[0], lat: pos[1], labelOn: true, sel: false };
           this.markers.set(it.key, m);
         }
-        m.label.style.display = cfg.labels || it.key === this.selected ? "" : "none";
-        m.dot.style.background = it.key === this.selected ? "#1d4ed8" : "#dc2626";
-        m.marker.setLngLat(pos);
+        // sentuh DOM hanya bila ada perubahan nyata (hemat layout/paint di perangkat lemah)
+        const sel = isSel, labelOn = true;
+        if (labelOn !== m.labelOn) { m.label.style.display = labelOn ? "" : "none"; m.labelOn = labelOn; }
+        if (sel !== m.sel) { m.dot.style.background = sel ? "#1d4ed8" : "#dc2626"; m.sel = sel; }
+        if (Math.abs(pos[0] - m.lng) > 1e-6 || Math.abs(pos[1] - m.lat) > 1e-6) { m.marker.setLngLat(pos); m.lng = pos[0]; m.lat = pos[1]; }
       };
       const ordered = [...this.items.values()].filter((i) => i.info.status === "in_transit" || i.info.status === "at_station");
       ordered.sort((a, b) => (a.key === this.selected ? -1 : b.key === this.selected ? 1 : 0));
@@ -310,7 +389,7 @@ export class SimController {
           let path = this.composed.get(ck);
           if (!path) {
             const c = composePath(stops, info.from!, info.to!, this.geoms);
-            if (c.status === "ok") { path = c.path; this.composed.set(ck, path); }
+            if (c.status === "ok") { path = c.path; if (this.composed.size >= COMPOSED_CACHE_MAX) this.composed.clear(); this.composed.set(ck, path); }
             else if (c.status === "missing") { if (near) c.ids.forEach((i) => need.add(i)); loading++; }
           }
           if (path) pos = pointAlong(path, info.fraction!);
@@ -319,6 +398,10 @@ export class SimController {
       }
     }
     for (const [k, m] of this.markers) if (!seen.has(k)) { m.marker.remove(); this.markers.delete(k); }
+    if (sig !== this.dotSig) { // jangan mengirim ulang ke GPU bila tak ada yang bergerak (jeda / KA di stasiun)
+      this.dotSig = sig;
+      (this.map.getSource("sim-trains") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: feats });
+    }
     if (need.size) void this.fetchGeoms([...need]);
 
     const running = counts.in_transit + counts.at_station + counts.unresolved_route;

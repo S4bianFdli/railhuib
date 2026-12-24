@@ -28,6 +28,7 @@ ok("lite: pilihan pengguna OFF menang atas deteksi", !shouldUseLite({ override: 
 ok("lite otomatis: saveData", shouldUseLite({ override: null, saveData: true }));
 ok("lite otomatis: koneksi 2g/3g", shouldUseLite({ override: null, effectiveType: "3g" }) && !shouldUseLite({ override: null, effectiveType: "4g" }));
 ok("lite otomatis: RAM <=2 GB / core <=2", shouldUseLite({ override: null, deviceMemory: 2 }) && shouldUseLite({ override: null, cores: 2 }));
+ok("lite otomatis: RAM 3-4 GB (Chrome membulatkan 3 GB ke 2 atau 4)", shouldUseLite({ override: null, deviceMemory: 4 }) && !shouldUseLite({ override: null, deviceMemory: 8 }));
 ok("tidak lite pada perangkat/koneksi baik", !shouldUseLite({ override: null, effectiveType: "4g", deviceMemory: 8, cores: 8 }));
 
 // decodeRunning (payload v2)

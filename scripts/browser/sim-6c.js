@@ -5,6 +5,7 @@ const res = []; const ok = (n, v, x = '') => { res.push(v); console.log((v ? 'PA
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 1200, height: 800 } }); const errs = [];
   p.on('pageerror', e => errs.push(e.message));
+  await p.addInitScript(() => { try { localStorage.setItem('railhub.lite', '0'); } catch {} }); // uji penanda berlabel (mode normal); mode Lite diuji di sim-6d.js
   const stn = (id, name, lng, lat) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: { id, name, code: id.slice(-3), province: null, status: null, verification: 'unverified' } });
   const S = [stn('STA-0001', 'Uji A', 107.0, -7.0)];
   const stop = (seq, id, name, lng, lat, arr, dep, m, rev) => ({ seq, station: id, name, lng, lat, arr, dep, m: m ?? null, rev: rev ?? null });
