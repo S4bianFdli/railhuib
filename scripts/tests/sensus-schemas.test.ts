@@ -1,0 +1,24 @@
+import { parseSubmission, PAYLOAD, SENSUS_MODULES } from "../../src/lib/sensus/schemas";
+const t: [string, boolean][] = []; const ok = (n: string, c: boolean) => t.push([n, c]);
+const base = { module: "locomotive", payload: { number: "CC 201 77" }, sourceReference: "foto sendiri 2026" };
+ok("semua 10 modul punya skema", SENSUS_MODULES.length === 10 && SENSUS_MODULES.every((m) => !!PAYLOAD[m]));
+ok("lokomotif minimal valid", parseSubmission(base).ok);
+ok("field tak dikenal di payload ditolak", !parseSubmission({ ...base, payload: { number: "CC 201 77", admin: true } }).ok);
+ok("nomor wajib pada pembuatan", !parseSubmission({ ...base, payload: { class: "CC 201" } }).ok);
+ok("sumber wajib", !parseSubmission({ module: "locomotive", payload: { number: "CC 201 77" } }).ok);
+ok("tahun di luar rentang ditolak", !parseSubmission({ ...base, payload: { number: "CC 201 77", buildYear: 1700 } }).ok);
+ok("unknownFields valid dikenal", parseSubmission({ ...base, unknownFields: ["depot", "buildYear"] }).ok);
+ok("unknownFields tak dikenal ditolak", !parseSubmission({ ...base, unknownFields: ["warna"] }).ok);
+ok("field diisi sekaligus 'belum diketahui' ditolak", !parseSubmission({ ...base, payload: { number: "CC 201 77", depot: "X1" }, unknownFields: ["depot"] }).ok);
+ok("update tanpa target ditolak", !parseSubmission({ ...base, action: "update_entity", payload: { depot: "Cirebon" } }).ok);
+ok("update dengan target valid, payload parsial", parseSubmission({ ...base, action: "update_entity", targetEntityType: "locomotive", targetEntityId: "123e4567-e89b-42d3-a456-426614174000", payload: { depot: "Cirebon" } }).ok);
+ok("entitas baru dengan target ditolak", !parseSubmission({ ...base, targetEntityType: "locomotive", targetEntityId: "123e4567-e89b-42d3-a456-426614174000" }).ok);
+ok("kategori rolling stock: kind inspeksi", parseSubmission({ module: "inspection_special", payload: { number: "BP 01", kind: "inspection" }, sourceReference: "obs" }).ok && !parseSubmission({ module: "inspection_special", payload: { number: "BP 01", kind: "ufo" }, sourceReference: "obs" }).ok);
+ok("formasi: nama wajib, cars maks 40", parseSubmission({ module: "formation", payload: { name: "Argo A", cars: ["K1 01"] }, sourceReference: "obs" }).ok && !parseSubmission({ module: "formation", payload: { cars: [] }, sourceReference: "obs" }).ok);
+ok("livery: periode tahun", parseSubmission({ module: "livery", payload: { name: "Argo Baru", periodStart: 2020 }, sourceReference: "obs" }).ok);
+ok("tanggal tidak valid ditolak", !parseSubmission({ ...base, observedOn: "kemarin" }).ok);
+ok("kolom sensitif tak dapat disisipkan (status, submittedBy)", !parseSubmission({ ...base, status: "accepted" }).ok && !parseSubmission({ ...base, submittedBy: "x" }).ok);
+ok("submit default true; draft eksplisit", (parseSubmission(base) as { ok: true; value: { submit: boolean } }).value.submit === true && (parseSubmission({ ...base, submit: false }) as { ok: true; value: { submit: boolean } }).value.submit === false);
+let f = 0; for (const [n, v] of t) { console.log((v ? "PASS " : "FAIL ") + n); if (!v) f++; }
+console.log(f ? `${f} GAGAL` : `semua ${t.length} lulus`);
+process.exit(f ? 1 : 0);
