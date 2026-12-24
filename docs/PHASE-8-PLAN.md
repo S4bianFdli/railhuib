@@ -55,3 +55,9 @@ B. OCR/PDF: model vision NIM (satu kunci, tanpa dependensi berat; PDF hanya lapi
 C. Tujuan publikasi v1: halaman Info publik + catatan terkait entitas (tidak mengubah data master/GAPEKA otomatis).
 D. WhatsApp: siapkan endpoint webhook resmi (Meta Cloud API) + verifikasi tanda tangan + model izin/consent, nonaktif sampai kredensial ada; bot interaktif = Phase 10.
 Asumsi peran: user/contributor mengirim (kuota contributor lebih besar), hanya Admin memverifikasi & menerbitkan.
+
+## 8. Keputusan pengguna (2026-12-25)
+- A. Job latar: **`pg_cron` + `pg_net`**. Konsekuensi: aktifkan ekstensi `pg_cron`/`pg_net` di production (perubahan production, butuh izin terpisah), cron memanggil endpoint terproteksi `/api/inbox/jobs/run` dengan rahasia bersama yang disimpan di Supabase Vault dan variabel server Vercel (dibuat acak oleh sistem, tidak lewat chat). Endpoint menolak tanpa rahasia, memproses batch kecil, idempoten, retry dengan backoff; tombol ulang manual Admin tetap ada.
+- B. OCR/PDF: **vision NVIDIA NIM** (kunci `NVIDIA_API_KEY` yang sama); PDF hanya lapisan teks, PDF pindaian ditandai "perlu input manual".
+- C. Tujuan publikasi v1: **halaman Info publik + catatan terkait entitas**; tidak mengubah data master stasiun/GAPEKA otomatis.
+- D. WhatsApp: **ditunda ke Phase 10** (Phase 8 tidak memuat kode WhatsApp; kanal `whatsapp` tetap tersedia di enum agar tidak perlu migrasi destruktif nanti).
