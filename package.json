@@ -11,7 +11,7 @@
     "postinstall": "node scripts/copy-maplibre-worker.mjs",
     "prebuild": "node scripts/copy-maplibre-worker.mjs",
     "predev": "node scripts/copy-maplibre-worker.mjs",
-    "test:db": "node scripts/db-tests/tracks-pipeline.mjs && node scripts/db-tests/stations-vs-tracks.mjs && echo \"route-engine.mts: jalankan manual (butuh TRACKS_GEOJSON & STATIONS_JSON)\""
+    "test:db": "node scripts/db-tests/sensus-rls.mjs && node scripts/db-tests/tracks-pipeline.mjs && node scripts/db-tests/stations-vs-tracks.mjs && echo \"route-engine.mts: jalankan manual (butuh TRACKS_GEOJSON & STATIONS_JSON)\""
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
