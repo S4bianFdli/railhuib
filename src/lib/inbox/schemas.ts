@@ -59,3 +59,41 @@ export function sniffMime(head: Uint8Array): (typeof ATTACH_MIME)[number] | null
   if (head.length >= 5 && b(0) === 0x25 && b(1) === 0x50 && b(2) === 0x44 && b(3) === 0x46 && b(4) === 0x2d) return "application/pdf";
   return null;
 }
+
+/* ---------- Phase 8.4–8.6: tinjauan Admin, sumber, publikasi ---------- */
+const msg = (min: number) => z.string().trim().min(min).max(1000);
+export const REVIEW_ACTIONS = ["start", "approve", "reject", "request_info", "archive", "note", "set_source", "publish"] as const;
+export type ReviewAction = (typeof REVIEW_ACTIONS)[number];
+export const SOURCE_KINDS = ["official", "media", "community", "social", "document", "other"] as const;
+export const SOURCE_RELIABILITY = ["unrated", "official", "reliable", "mixed", "unreliable"] as const;
+export const PUB_BASIS = ["official_source", "admin_verified", "community_report"] as const;
+export const BASIS_LABEL: Record<string, string> = {
+  official_source: "Bersumber dari sumber resmi", admin_verified: "Diperiksa Admin", community_report: "Laporan komunitas (belum diverifikasi resmi)",
+};
+
+const httpsUrl = z.url({ protocol: /^https$/, hostname: z.regexes.domain }).max(500);
+export const reviewBody = {
+  start: z.object({}).strict(),
+  approve: z.object({ message: msg(3).optional() }).strict(),
+  reject: z.object({ message: msg(3) }).strict(),
+  request_info: z.object({ message: msg(3) }).strict(),
+  archive: z.object({}).strict(),
+  note: z.object({ message: msg(2), visibleToSubmitter: z.boolean().default(false) }).strict(),
+  set_source: z.object({ sourceId: z.uuid().nullable() }).strict(),
+  publish: z.object({
+    title: text(160, 3), summary: text(500, 3), body: text(8000).optional(), basis: z.enum(PUB_BASIS),
+    validUntil: z.iso.date().optional(), sourceName: text(120).optional(), sourceUrl: httpsUrl.optional(),
+    related: z.array(relatedRef).max(10).default([]),
+  }).strict(),
+} as const;
+
+export const sourceInput = z.object({
+  name: text(120, 2), kind: z.enum(SOURCE_KINDS).default("other"), url: httpsUrl.optional(),
+  reliability: z.enum(SOURCE_RELIABILITY).default("unrated"), notes: text(1000).optional(),
+}).strict();
+export const sourcePatch = z.object({
+  name: text(120, 2).optional(), kind: z.enum(SOURCE_KINDS).optional(), url: httpsUrl.nullable().optional(),
+  reliability: z.enum(SOURCE_RELIABILITY).optional(), notes: text(1000).nullable().optional(), active: z.boolean().optional(),
+}).strict();
+export const pubRevise = z.object({ title: text(160, 3), summary: text(500, 3), body: text(8000).optional(), correction: text(500, 3), validUntil: z.iso.date().optional() }).strict();
+export const pubWithdraw = z.object({ reason: text(500, 3) }).strict();

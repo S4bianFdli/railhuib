@@ -6,6 +6,36 @@ import { CATEGORY_LABEL, INBOX_STATUS_LABEL, type InboxCategory } from "@/lib/in
 
 type Row = { id: string; public_id: string; category: InboxCategory; title: string; status: string; created_at: string };
 
+type Note = { id: string; kind: string; item_id: string | null; title: string; body: string | null; read_at: string | null; created_at: string };
+
+function Notifications() {
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [unread, setUnread] = useState(0);
+  const load = useCallback(async () => {
+    const res = await fetch("/api/notifications");
+    if (!res.ok) return;
+    const j = await res.json();
+    setNotes(j.data); setUnread(j.unread);
+  }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { void load(); }, [load]);
+  if (notes.length === 0) return null;
+  return (
+    <details className="rounded border border-zinc-200 p-3 text-sm dark:border-zinc-800" open={unread > 0}>
+      <summary className="cursor-pointer font-medium">Pemberitahuan{unread > 0 ? ` (${unread} baru)` : ""}</summary>
+      <ul className="mt-2 flex flex-col gap-2">
+        {notes.slice(0, 10).map((n) => (
+          <li key={n.id} className={n.read_at ? "text-zinc-500" : ""}>
+            {n.item_id ? <Link className="underline" href={`/inbox/${n.item_id}`}>{n.title}</Link> : n.title}
+            {n.body && <span className="block text-xs">{n.body}</span>}
+          </li>
+        ))}
+      </ul>
+      {unread > 0 && <button className="mt-2 rounded border px-2 py-1 text-xs" onClick={async () => { await fetch("/api/notifications/read", { method: "POST" }); await load(); }}>Tandai sudah dibaca</button>}
+    </details>
+  );
+}
+
 export function InboxList() {
   const [rows, setRows] = useState<Row[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -30,6 +60,7 @@ export function InboxList() {
   if (loading) return <p className="text-sm text-zinc-500">Memuat…</p>;
   return (
     <div className="flex flex-col gap-3">
+      <Notifications />
       {err && <p role="alert" className="text-sm text-red-700">{err} {err.startsWith("Masuk") && <Link href="/login" className="underline">Masuk</Link>}</p>}
       {!err && rows.length === 0 && <p className="text-sm text-zinc-500">Belum ada kiriman.</p>}
       <ul className="flex flex-col gap-2">
