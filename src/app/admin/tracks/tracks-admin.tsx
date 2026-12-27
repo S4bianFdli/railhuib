@@ -73,6 +73,14 @@ export function TracksAdmin() {
         <h2 className="font-medium">1. Impor ke staging</h2>
         <input type="file" accept=".geojson,.json,application/geo+json,application/json" disabled={busy} aria-label="Berkas GeoJSON jalur"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); }} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={btn} disabled={busy} onClick={() => guard(async () => {
+            const res = await fetch("/data/railway_tracks_java_sumatra.geojson");
+            if (!res.ok) throw new Error(`Data bawaan tidak ditemukan (HTTP ${res.status}).`);
+            await onFile(new File([await res.blob()], "railway_tracks_java_sumatra.geojson", { type: "application/geo+json" }));
+          })}>Muat data bawaan (jalur Jawa &amp; Sumatra, 11,8 MB)</button>
+          <span className="text-xs text-zinc-500">Memakai alur impor yang sama; aman diulang.</span>
+        </div>
         {fileInfo && <p className="text-sm text-zinc-500">{fileInfo}</p>}
         {prog && <p className="text-sm" role="status">Potongan {prog.done}/{prog.total} · baru {prog.totals.inserted} · diubah {prog.totals.updated} · sama {prog.totals.unchanged} · ditolak {prog.totals.rejected}{prog.failed.length ? ` · gagal ${prog.failed.length}` : ""}</p>}
       </div>
