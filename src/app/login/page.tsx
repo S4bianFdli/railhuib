@@ -29,7 +29,13 @@ export default function LoginPage() {
         setError("Email atau kata sandi salah.");
         return;
       }
-      router.push("/");
+      // Admin langsung ke panel Admin; pengguna lain ke beranda.
+      let dest = "/";
+      try {
+        const me = await fetch("/api/me");
+        if (me.ok && ((await me.json()) as { role?: string }).role === "admin") dest = "/admin";
+      } catch { /* tetap ke beranda */ }
+      router.push(dest);
       router.refresh();
       return;
     }

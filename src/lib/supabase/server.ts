@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import type { Database } from "./database.types";
 
 /**
@@ -8,6 +9,8 @@ import type { Database } from "./database.types";
  * tunduk pada RLS. Jangan pernah memakai service-role key di sini.
  */
 export async function createClient() {
+  // Sesi/token memakai waktu saat ini: paksa render saat request (bukan prerender) sebelum klien auth dibuat.
+  await connection();
   const cookieStore = await cookies();
 
   return createServerClient<Database>(

@@ -16,18 +16,6 @@ const memberFeatures: Feature[] = [
   { href: "/inbox/new", name: "Kirim informasi", desc: "Kirim kabar, tangkapan layar, atau dokumen perkeretaapian." },
 ];
 
-const adminFeatures: Feature[] = [
-  { href: "/admin/inbox", name: "Pusat verifikasi informasi", desc: "Tinjau kiriman, sumber, terbitan, dan koreksi." },
-  { href: "/admin/sensus", name: "Antrean Sensus", desc: "Terima, tolak, atau gabungkan pengajuan data sarana." },
-  { href: "/admin/gapeka", name: "Dataset GAPEKA", desc: "Kelola, validasi, dan aktifkan dataset jadwal." },
-  { href: "/admin/routes", name: "Review rute", desc: "Tinjau hasil pencocokan rute." },
-  { href: "/admin/routes/connectivity", name: "Konektivitas rute", desc: "Periksa keterhubungan jaringan rute." },
-  { href: "/admin/tracks", name: "Jalur rel", desc: "Kelola data jalur rel." },
-  { href: "/admin/stations", name: "Editor stasiun", desc: "Ubah data stasiun." },
-  { href: "/admin/import/stations", name: "Impor stasiun", desc: "Unggah dan pratinjau stasiun sebelum disimpan." },
-  { href: "/admin/import/tracks", name: "Impor jalur", desc: "Unggah dan pratinjau jalur rel." },
-];
-
 function FeatureList({ title, items }: { title: string; items: Feature[] }) {
   return (
     <section className="flex flex-col gap-3">
@@ -58,7 +46,6 @@ async function Personal() {
   return (
     <>
       <FeatureList title="Kontribusi saya" items={memberFeatures} />
-      {session.role === "admin" && <FeatureList title="Admin" items={adminFeatures} />}
     </>
   );
 }
