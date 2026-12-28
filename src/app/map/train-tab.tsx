@@ -98,7 +98,7 @@ export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: Si
         </label>
       </div>
 
-      {selected && <Detail item={selected} onClose={() => actions.select(null)} onFocus={() => actions.focus(selected.key)} />}
+      {selected && <Detail item={selected} extra={sim.selectedDetail ?? null} onClose={() => actions.select(null)} onFocus={() => actions.focus(selected.key)} />}
 
       <input
         value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor, nama KA, asal/tujuan, atau stasiun…" aria-label="Cari kereta"
@@ -135,7 +135,7 @@ export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: Si
   );
 }
 
-function Detail({ item, onClose, onFocus }: { item: TrainItem; onClose: () => void; onFocus: () => void }) {
+function Detail({ item, extra, onClose, onFocus }: { item: TrainItem; extra: SimStatus["selectedDetail"] | null; onClose: () => void; onFocus: () => void }) {
   const { trip, info } = item;
   const S = trip.stops;
   const at = (i: number | null) => (i === null ? "—" : `${S[i].name} (${t(S[i].arr ?? S[i].dep)}${S[i].arr !== null && S[i].dep !== null && S[i].arr !== S[i].dep ? `–${t(S[i].dep)}` : ""})`);
@@ -157,6 +157,10 @@ function Detail({ item, onClose, onFocus }: { item: TrainItem; onClose: () => vo
         {info.current !== null && (<><dt className="text-zinc-500">Di stasiun</dt><dd>{at(info.current)}</dd></>)}
         <dt className="text-zinc-500">Stasiun sebelumnya</dt><dd>{at(info.prev)}</dd>
         <dt className="text-zinc-500">Stasiun berikutnya</dt><dd>{at(info.next)}</dd>
+        <dt className="text-zinc-500">Kecepatan</dt>
+        <dd>{info.status === "at_station" ? "0 km/jam (berhenti)" : extra?.speedKmh != null ? `± ${extra.speedKmh} km/jam (perkiraan dari jadwal)` : "—"}</dd>
+        <dt className="text-zinc-500">Lokomotif</dt>
+        <dd>Data belum tersedia — GAPEKA tidak memuat penugasan lokomotif. <a className="underline" href="/database">Database lokomotif</a></dd>
       </dl>
       <button type="button" onClick={onFocus} className="mt-2 rounded border border-zinc-600 px-2 py-0.5">Pusatkan peta</button>
       <p className="mt-2 text-zinc-500">Rute (garis merah di peta) hanya ruas yang tervalidasi; ruas lain tidak ditebak. Sumber: GAPEKA aktif. Simulasi berbasis jadwal, bukan GPS.</p>

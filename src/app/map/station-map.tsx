@@ -3,6 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { addMapIcons } from "./icons";
 import { MapPanel, type StationItem } from "./map-panel";
 import { SimController, simActionsFrom, type SimStatus } from "./sim-controller";
 
@@ -82,6 +83,7 @@ export function StationMap() {
         const res = await fetch("/api/stations/geojson", { signal: ctrl.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const fc = (await res.json()) as GeoJSON.FeatureCollection;
+        addMapIcons(map);
         map.addSource("tracks", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         const lineW: maplibregl.ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 5, 1.5, 8, 2.5, 12, 4, 16, 6];
         map.addLayer({
@@ -127,15 +129,16 @@ export function StationMap() {
 
         map.addSource("stations", { type: "geojson", data: fc });
         map.addLayer({
-          id: "station-points", type: "circle", source: "stations",
-          paint: {
-            "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 8, 4, 12, 6, 16, 8],
-            "circle-color": "#f59e0b", "circle-stroke-color": "#111", "circle-stroke-width": 1.2,
+          id: "station-points", type: "symbol", source: "stations",
+          layout: {
+            "icon-image": "icon-station",
+            "icon-size": ["interpolate", ["linear"], ["zoom"], 4, 0.45, 8, 0.7, 12, 0.95, 16, 1.2],
+            "icon-allow-overlap": ["step", ["zoom"], false, 9, true],
           },
         });
         map.addLayer({
           id: "station-labels", type: "symbol", source: "stations", minzoom: 10,
-          layout: { "text-field": ["get", "name"], "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true },
+          layout: { "text-field": ["get", "name"], "text-size": 11, "text-offset": [0, 1.4], "text-anchor": "top", "text-optional": true },
           paint: { "text-color": "#111", "text-halo-color": "#fff", "text-halo-width": 1.5 },
         });
 

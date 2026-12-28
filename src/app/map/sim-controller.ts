@@ -1,5 +1,5 @@
 import * as maplibregl from "maplibre-gl";
-import { pointAlong, type LngLat } from "@/lib/sim/route";
+import { pointAlong, pathLength, type LngLat } from "@/lib/sim/route";
 import { composePath, decodeRunning, shouldUseLite, type Geoms, type RunningV2 } from "@/lib/sim/legs";
 import { SimClock, wibParts, fromWib, dayStartMs } from "@/lib/sim/clock";
 import { classifyTrain, datasetAvailability, type Availability, type Status } from "@/lib/sim/state";
@@ -23,6 +23,8 @@ export type SimStatus = {
   availability?: Availability;
   overlap?: string[];
   selectedKey?: string | null;
+  /** Rincian KA terpilih yang dihitung dari jadwal (bukan GPS). */
+  selectedDetail?: { speedKmh: number | null; nextName: string | null; nextEtaS: number | null } | null;
 };
 
 const MIN_ZOOM = 8;
@@ -99,6 +101,9 @@ export class SimController {
   private geoFail = 0;
   private geoRetryAt = 0;
   private hidden = false;
+  private popup: maplibregl.Popup | null = null;
+  private popupBody: HTMLElement | null = null;
+  private detail: SimStatus["selectedDetail"] = null;
 
   constructor(private map: maplibregl.Map, private onStatus: (s: SimStatus) => void) {}
 
@@ -135,6 +140,7 @@ export class SimController {
   regions(): string[] { return [...new Set([...this.items.values()].map((i) => i.trip.region ?? ""))].filter(Boolean).sort(); }
   select(key: string | null) {
     this.selected = key && this.items.has(key) ? key : null;
+    if (!this.selected) { this.popup?.remove(); this.popup = null; this.popupBody = null; this.detail = null; }
     this.drawRoute();
     this.tick();
   }
@@ -156,11 +162,11 @@ export class SimController {
     // semua KA digambar sebagai SATU lapisan GeoJSON (GPU); hanya KA terpilih/label terbatas memakai penanda DOM
     this.map.addSource("sim-trains", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     this.map.addLayer({
-      id: "sim-trains-dot", type: "circle", source: "sim-trains",
-      paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 4, 12, 7],
-        "circle-color": ["case", ["==", ["get", "sel"], 1], "#1d4ed8", "#dc2626"],
-        "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
+      id: "sim-trains-dot", type: "symbol", source: "sim-trains",
+      layout: {
+        "icon-image": ["case", ["==", ["get", "sel"], 1], "icon-train-sel", "icon-train"],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 0.85, 16, 1.1],
+        "icon-allow-overlap": true, "icon-ignore-placement": true,
       },
     });
     this.map.on("click", "sim-trains-dot", this.onDotClick);
@@ -183,6 +189,7 @@ export class SimController {
     this.map.off("mouseenter", "sim-trains-dot", this.onDotEnter);
     this.map.off("mouseleave", "sim-trains-dot", this.onDotLeave);
     document.removeEventListener("visibilitychange", this.onVisibility);
+    this.popup?.remove(); this.popup = null;
     this.markers.forEach((m) => m.marker.remove());
     this.markers.clear();
     this.items.clear(); this.geoms.clear(); this.composed.clear(); this.pending.clear();
@@ -314,6 +321,54 @@ export class SimController {
     if (need.length) void this.fetchGeoms(need);
   }
 
+  /** Kartu info di peta untuk KA terpilih. Kecepatan = panjang ruas / selisih waktu jadwal (perkiraan, BUKAN GPS). */
+  private updateSelected(simMs: number, speed: number | null, pos: LngLat | null) {
+    const it = this.selected ? this.items.get(this.selected) : null;
+    if (!it) return;
+    const S = it.trip.stops, info = it.info;
+    const nextI = info.next;
+    const nx = nextI !== null ? S[nextI] : null;
+    const nextT = nx ? (nx.arr ?? nx.dep) : null;
+    const t = (simMs - it.dayStartMs) / 1000;
+    this.detail = { speedKmh: info.status === "at_station" ? 0 : speed, nextName: nx?.name ?? null, nextEtaS: nextT !== null ? nextT : null };
+    void t;
+    if (!pos) return;
+    const hm = (v: number | null) => (v === null ? "—" : `${String(Math.floor(v / 3600) % 24).padStart(2, "0")}:${String(Math.floor((v % 3600) / 60)).padStart(2, "0")}`);
+    if (!this.popup) {
+      const body = document.createElement("div");
+      body.style.cssText = "font:12px/1.45 system-ui,sans-serif;color:#111;min-width:210px;max-width:260px";
+      this.popupBody = body;
+      this.popup = new maplibregl.Popup({ offset: 18, closeOnClick: false, maxWidth: "280px" }).setLngLat(pos).setDOMContent(body).addTo(this.map);
+      this.popup.on("close", () => { if (this.popup) { this.popup = null; this.popupBody = null; if (this.selected) { this.selected = null; this.drawRoute(); this.tick(); } } });
+    } else this.popup.setLngLat(pos);
+    const body = this.popupBody!;
+    const rows: [string, string][] = [
+      ["Rute", `${S[info.origin]?.name} → ${S[info.destination]?.name}`],
+      ["Kecepatan", info.status === "at_station" ? "0 km/jam (berhenti di stasiun)" : this.detail.speedKmh !== null ? `± ${this.detail.speedKmh} km/jam (perkiraan dari jadwal)` : "—"],
+      ["Stasiun berikutnya", nx ? `${nx.name} (${hm(nextT)})` : "—"],
+      ["Lokomotif", "Data belum tersedia (GAPEKA tidak memuat penugasan lokomotif)"],
+    ];
+    const sig = `${it.key}|` + rows.map((r) => r[1]).join("|");
+    if (body.dataset.sig === sig) return;
+    body.dataset.sig = sig;
+    body.replaceChildren();
+    const h = document.createElement("strong");
+    h.style.cssText = "display:block;font-size:14px";
+    h.textContent = `KA ${it.trip.trainNumber}${it.trip.trainName ? ` · ${it.trip.trainName}` : ""}`;
+    body.append(h);
+    if (it.trip.category) { const c = document.createElement("div"); c.style.color = "#555"; c.textContent = it.trip.category; body.append(c); }
+    for (const [k, v] of rows) {
+      const d = document.createElement("div");
+      const b = document.createElement("b"); b.textContent = `${k}: `;
+      d.append(b, document.createTextNode(v));
+      body.append(d);
+    }
+    const n = document.createElement("div");
+    n.style.cssText = "margin-top:4px;font-size:11px;color:#777";
+    n.textContent = "Posisi & kecepatan dihitung dari jadwal GAPEKA, bukan GPS.";
+    body.append(n);
+  }
+
   private tick() {
     if (this.hidden) return;
     const simMs = this.clock.now();
@@ -328,6 +383,7 @@ export class SimController {
     const seen = new Set<string>();
     const need = new Set<string>();
     let shown = 0, loading = 0, labeled = 0;
+    let selSpeed: number | null = null, selPos: LngLat | null = null;
     const feats: GeoJSON.Feature[] = [];
     let sig = "";
 
@@ -357,7 +413,7 @@ export class SimController {
           const el = document.createElement("div");
           el.style.cssText = "display:flex;align-items:center;gap:4px;font:600 11px system-ui,sans-serif;color:#111;pointer-events:auto;cursor:pointer";
           const dot = document.createElement("span");
-          dot.style.cssText = "width:12px;height:12px;border-radius:50%;background:#dc2626;border:2px solid #fff;box-shadow:0 0 0 1px #111";
+          dot.style.cssText = "width:16px;height:1px;display:block";
           const label = document.createElement("span");
           label.textContent = text;
           label.style.cssText = "background:#fff;padding:0 4px;border-radius:3px;box-shadow:0 0 0 1px #0003;white-space:nowrap";
@@ -365,13 +421,13 @@ export class SimController {
           el.title = `${text} — posisi simulasi berdasarkan jadwal GAPEKA, bukan GPS`;
           el.dataset.key = it.key;
           el.addEventListener("click", (e) => { e.stopPropagation(); this.select(it.key); });
-          m = { marker: new maplibregl.Marker({ element: el, anchor: "left" }).setLngLat(pos).addTo(this.map), label, dot, lng: pos[0], lat: pos[1], labelOn: true, sel: false };
+          m = { marker: new maplibregl.Marker({ element: el, anchor: "left", offset: [10, 0] }).setLngLat(pos).addTo(this.map), label, dot, lng: pos[0], lat: pos[1], labelOn: true, sel: false };
           this.markers.set(it.key, m);
         }
         // sentuh DOM hanya bila ada perubahan nyata (hemat layout/paint di perangkat lemah)
         const sel = isSel, labelOn = true;
         if (labelOn !== m.labelOn) { m.label.style.display = labelOn ? "" : "none"; m.labelOn = labelOn; }
-        if (sel !== m.sel) { m.dot.style.background = sel ? "#1d4ed8" : "#dc2626"; m.sel = sel; }
+        if (sel !== m.sel) { m.label.style.background = sel ? "#dbeafe" : "#fff"; m.sel = sel; }
         if (Math.abs(pos[0] - m.lng) > 1e-6 || Math.abs(pos[1] - m.lat) > 1e-6) { m.marker.setLngLat(pos); m.lng = pos[0]; m.lat = pos[1]; }
       };
       const ordered = [...this.items.values()].filter((i) => i.info.status === "in_transit" || i.info.status === "at_station");
@@ -393,10 +449,17 @@ export class SimController {
             else if (c.status === "missing") { if (near) c.ids.forEach((i) => need.add(i)); loading++; }
           }
           if (path) pos = pointAlong(path, info.fraction!);
+          if (force) {
+            const dep = a.dep ?? a.arr, arr = b.arr ?? b.dep;
+            const dt = dep !== null && arr !== null ? arr - dep : 0;
+            selSpeed = path && dt > 0 ? Math.round((pathLength(path) / 1000 / (dt / 3600)) * 10) / 10 : null;
+          }
         }
+        if (force) selPos = pos;
         draw(it, pos, force);
       }
     }
+    this.updateSelected(simMs, selSpeed, selPos);
     for (const [k, m] of this.markers) if (!seen.has(k)) { m.marker.remove(); this.markers.delete(k); }
     if (sig !== this.dotSig) { // jangan mengirim ulang ke GPU bila tak ada yang bergerak (jeda / KA di stasiun)
       this.dotSig = sig;
@@ -410,7 +473,7 @@ export class SimController {
     this.emit({
       phase, running, shown, unresolved: counts.unresolved_route, loadingRoutes: loading, lite: this.lite, total: this.total, truncated: this.truncated,
       clock: { ms: Math.floor(simMs / 1000) * 1000, date: wp.date, s: wp.s, playing: this.clock.playing, speed: this.clock.speed, live: this.clock.live },
-      counts, loaded: this.items.size, active: this.active ?? null, availability: avail, overlap: ov, selectedKey: this.selected,
+      counts, loaded: this.items.size, active: this.active ?? null, availability: avail, overlap: ov, selectedKey: this.selected, selectedDetail: this.detail,
     });
   }
 }
