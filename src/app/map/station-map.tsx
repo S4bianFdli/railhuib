@@ -83,13 +83,19 @@ export function StationMap() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const fc = (await res.json()) as GeoJSON.FeatureCollection;
         map.addSource("tracks", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        const lineW: maplibregl.ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 5, 1.5, 8, 2.5, 12, 4, 16, 6];
+        map.addLayer({
+          id: "tracks-casing", type: "line", source: "tracks",
+          layout: { "line-cap": "butt", "line-join": "round" },
+          paint: { "line-color": "#1f2937", "line-width": lineW },
+        });
         map.addLayer({
           id: "tracks-line", type: "line", source: "tracks",
-          layout: { "line-cap": "round", "line-join": "round" },
+          layout: { "line-cap": "butt", "line-join": "round" },
           paint: {
-            "line-color": "#374151",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 10, 2.5, 14, 4],
-            "line-dasharray": [2, 1],
+            "line-color": "#ffffff",
+            "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.6, 8, 1.2, 12, 2, 16, 3],
+            "line-dasharray": [3, 3],
           },
         });
         let trackCtrl: AbortController | null = null;
@@ -119,33 +125,20 @@ export function StationMap() {
         map.on("moveend", loadTracks);
         void loadTracks();
 
-        map.addSource("stations", { type: "geojson", data: fc, cluster: true, clusterRadius: 45, clusterMaxZoom: 11 });
+        map.addSource("stations", { type: "geojson", data: fc });
         map.addLayer({
-          id: "clusters", type: "circle", source: "stations", filter: ["has", "point_count"],
+          id: "station-points", type: "circle", source: "stations",
           paint: {
-            "circle-color": "#1d4ed8", "circle-opacity": 0.85, "circle-stroke-color": "#fff", "circle-stroke-width": 2,
-            "circle-radius": ["step", ["get", "point_count"], 14, 25, 18, 100, 24],
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 8, 4, 12, 6, 16, 8],
+            "circle-color": "#f59e0b", "circle-stroke-color": "#111", "circle-stroke-width": 1.2,
           },
         });
         map.addLayer({
-          id: "cluster-count", type: "symbol", source: "stations", filter: ["has", "point_count"],
-          layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 12 },
-          paint: { "text-color": "#fff" },
-        });
-        map.addLayer({
-          id: "station-points", type: "circle", source: "stations", filter: ["!", ["has", "point_count"]],
-          paint: {
-            "circle-radius": 6, "circle-color": "#f59e0b", "circle-stroke-color": "#111", "circle-stroke-width": 1.5,
-          },
+          id: "station-labels", type: "symbol", source: "stations", minzoom: 10,
+          layout: { "text-field": ["get", "name"], "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true },
+          paint: { "text-color": "#111", "text-halo-color": "#fff", "text-halo-width": 1.5 },
         });
 
-        map.on("click", "clusters", async (e) => {
-          const f = e.features?.[0];
-          if (!f) return;
-          const src = map.getSource("stations") as maplibregl.GeoJSONSource;
-          const zoom = await src.getClusterExpansionZoom(f.properties.cluster_id as number);
-          map.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom });
-        });
         map.on("click", "station-points", (e) => {
           const f = e.features?.[0];
           if (!f) return;
@@ -154,7 +147,7 @@ export function StationMap() {
             .setDOMContent(popupNode(f.properties as Props))
             .addTo(map);
         });
-        for (const layer of ["clusters", "station-points"]) {
+        for (const layer of ["station-points"]) {
           map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
           map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
         }
