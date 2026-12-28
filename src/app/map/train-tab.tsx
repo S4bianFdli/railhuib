@@ -2,7 +2,7 @@
 
 import { memo, useState } from "react";
 import type { SimActions, SimStatus } from "./sim-controller";
-import { SPEEDS, fmtHms } from "@/lib/sim/clock";
+import { fmtHms } from "@/lib/sim/clock";
 import { STATUS_LABEL, type Status } from "@/lib/sim/state";
 import type { TrainItem } from "@/lib/sim/filter";
 
@@ -17,22 +17,20 @@ const field = "rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-1.5 text-sm
 const t = (s: number | null) => (s === null ? "—" : fmtHms(s).slice(0, 5));
 const stopTime = (s: { arr: number | null; dep: number | null }) => t(s.dep ?? s.arr);
 
-/** Simulasi berbasis jadwal (bukan GPS): kontrol waktu, pencarian/filter, dan detail kereta. */
+/** Posisi kereta menurut jadwal waktu nyata (bukan GPS): pencarian/filter dan detail kereta. */
 export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: SimActions }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<Status | "all">("all");
   const [category, setCategory] = useState("all");
   const [region, setRegion] = useState("all");
-  const [dateDraft, setDateDraft] = useState("");
-  const [timeDraft, setTimeDraft] = useState("");
 
   const clock = sim.clock;
   const active = sim.active;
-  if (sim.phase === "idle" || (!clock && sim.phase === "loading")) return <p className="p-2 text-xs text-zinc-400">Memuat simulasi…</p>;
+  if (sim.phase === "idle" || (!clock && sim.phase === "loading")) return <p className="p-2 text-xs text-zinc-400">Memuat data kereta…</p>;
   if (sim.availability && !sim.availability.ok && sim.availability.code === "NO_ACTIVE_DATASET") {
     return (
       <div className="rounded-xl bg-zinc-800 p-3">
-        <p className="font-medium">Simulasi berbasis jadwal</p>
+        <p className="font-medium">Posisi menurut jadwal (waktu nyata)</p>
         <p className="mt-1 text-xs text-zinc-400">
           Belum ada dataset GAPEKA aktif, jadi belum ada kereta yang dapat ditampilkan. Posisi kereta dihitung dari jadwal
           dan geometri jalur (Schedule-Based Simulation), bukan posisi GPS.
@@ -43,44 +41,24 @@ export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: Si
 
   const rows = actions.list({ q, status, category, region });
   const selected = sim.selectedKey ? actions.get(sim.selectedKey) : undefined;
-  const apply = () => {
-    if (dateDraft) actions.setDate(dateDraft);
-    const m = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(timeDraft);
-    if (m) actions.setTimeOfDay(+m[1] * 3600 + +m[2] * 60 + +(m[3] ?? 0));
-  };
-
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs text-zinc-400">
         {active ? `${active.gapeka_label ?? active.name} · berlaku ${active.effective_from ?? "?"}${active.effective_until ? ` s.d. ${active.effective_until}` : ""} · ${active.tripCount} perjalanan` : "GAPEKA"} · jadwal, bukan posisi GPS
       </p>
 
-      <div className="rounded-lg bg-zinc-800 p-2 text-xs text-zinc-300" role="group" aria-label="Kontrol waktu simulasi">
-        <p className="font-medium text-zinc-100">Simulasi berbasis jadwal</p>
+      <div className="rounded-lg bg-zinc-800 p-2 text-xs text-zinc-300" role="group" aria-label="Waktu nyata">
+        <p className="font-medium text-zinc-100">Posisi kereta menurut jadwal, waktu nyata</p>
         {clock && (
           <p data-testid="sim-clock" className="mt-1 text-sm text-zinc-100">
-            {clock.date} {fmtHms(clock.s)} WIB · {clock.playing ? `▶ ${clock.speed}×` : "⏸ jeda"}{clock.live ? " · waktu nyata" : ""}
+            {clock.date} {fmtHms(clock.s)} WIB · waktu nyata
           </p>
         )}
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <button type="button" className={`${field} min-w-16`} onClick={() => (clock?.playing ? actions.pause() : actions.play())} aria-label={clock?.playing ? "Jeda" : "Putar"}>
-            {clock?.playing ? "Jeda" : "Putar"}
-          </button>
-          <select aria-label="Kecepatan simulasi" className={field} value={clock?.speed ?? 1} onChange={(e) => actions.setSpeed(Number(e.target.value))}>
-            {SPEEDS.map((x) => <option key={x} value={x}>{x}×</option>)}
-          </select>
-          <button type="button" className={field} onClick={() => actions.goLive()}>Sekarang</button>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <input type="date" aria-label="Tanggal simulasi" className={field} value={dateDraft || clock?.date || ""} onChange={(e) => setDateDraft(e.target.value)} />
-          <input type="time" step={1} aria-label="Jam simulasi (WIB)" className={field} value={timeDraft || (clock ? fmtHms(clock.s) : "")} onChange={(e) => setTimeDraft(e.target.value)} />
-          <button type="button" className={field} onClick={() => { apply(); setDateDraft(""); setTimeDraft(""); }}>Terapkan</button>
-        </div>
         <div role="status" className="mt-2">
-          {sim.availability && !sim.availability.ok && <p className="text-amber-300">Data tidak tersedia: tanggal simulasi di luar masa berlaku dataset GAPEKA aktif.</p>}
+          {sim.availability && !sim.availability.ok && <p className="text-amber-300">Data tidak tersedia: tanggal hari ini di luar masa berlaku GAPEKA aktif.</p>}
           {sim.phase === "loading" && <p>Memuat perjalanan…</p>}
-          {sim.phase === "zoom_in" && <p>Perbesar peta (zoom ≥ 8) untuk melihat kereta. {sim.running} KA berjalan menurut jadwal pada jam ini.</p>}
-          {sim.phase === "none_running" && <p>Tidak ada KA yang berjalan menurut jadwal pada jam ini.</p>}
+          {sim.phase === "zoom_in" && <p>Perbesar peta (zoom ≥ 8) untuk melihat kereta. {sim.running} KA sedang berjalan menurut jadwal saat ini.</p>}
+          {sim.phase === "none_running" && <p>Tidak ada KA yang berjalan menurut jadwal saat ini.</p>}
           {sim.phase === "error" && <p className="text-red-300">Gagal memuat kereta yang berjalan.</p>}
           {sim.phase === "running" && (
             <p>
@@ -91,7 +69,7 @@ export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: Si
           )}
           {!!sim.overlap?.length && <p className="text-amber-300">Perhatian: nomor KA {sim.overlap.join(", ")} tampil lebih dari satu kali serentak (periksa data GAPEKA).</p>}
         </div>
-        <p className="mt-1 text-zinc-400">Posisi dihitung dari jadwal dan geometri rute tervalidasi, bukan GPS. Tidak ada status keterlambatan (tidak ada sumber data keterlambatan aktual). Waktu WIB.</p>
+        <p className="mt-1 text-zinc-400">Posisi dihitung dari jadwal GAPEKA dan geometri rute tervalidasi, bukan GPS. Tidak ada status keterlambatan (tidak ada sumber data keterlambatan aktual). Waktu WIB.</p>
         <label className="mt-2 flex items-center gap-2">
           <input type="checkbox" checked={!!sim.lite} onChange={(e) => actions.setLite(e.target.checked)} />
           <span>Mode Lite{sim.lite ? " (aktif)" : ""} — lebih sedikit kereta, tanpa label, pembaruan lebih jarang</span>
@@ -118,7 +96,7 @@ export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: Si
           {actions.regions().map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
-      <p className="text-[11px] text-zinc-500">Pencarian mencakup KA pada jendela waktu simulasi yang dimuat; ubah jam/tanggal untuk KA lain.</p>
+      <p className="text-[11px] text-zinc-500">Pencarian mencakup KA yang berjalan sekitar waktu sekarang.</p>
       <ul className="flex flex-col gap-1" aria-label="Daftar kereta">
         {rows.slice(0, LIST_CAP).map((it) => (
           <Row
@@ -163,7 +141,7 @@ function Detail({ item, extra, onClose, onFocus }: { item: TrainItem; extra: Sim
         <dd>Data belum tersedia — GAPEKA tidak memuat penugasan lokomotif. <a className="underline" href="/database">Database lokomotif</a></dd>
       </dl>
       <button type="button" onClick={onFocus} className="mt-2 rounded border border-zinc-600 px-2 py-0.5">Pusatkan peta</button>
-      <p className="mt-2 text-zinc-500">Rute (garis merah di peta) hanya ruas yang tervalidasi; ruas lain tidak ditebak. Sumber: GAPEKA aktif. Simulasi berbasis jadwal, bukan GPS.</p>
+      <p className="mt-2 text-zinc-500">Rute (garis merah di peta) hanya ruas yang tervalidasi; ruas lain tidak ditebak. Sumber: GAPEKA aktif. Posisi dihitung dari jadwal secara waktu nyata, bukan GPS.</p>
     </section>
   );
 }
