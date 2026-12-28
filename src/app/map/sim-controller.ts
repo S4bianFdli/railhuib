@@ -437,7 +437,20 @@ export class SimController {
         let pos: LngLat | null = null;
         if (info.status === "at_station") {
           const s = stops[info.current!];
-          pos = [s.lng!, s.lat!]; // di stasiun: koordinat stasiun (status sudah memastikan ruas di sebelahnya valid)
+          pos = [s.lng!, s.lat!]; // cadangan: koordinat stasiun bila geometri ruas belum dimuat
+          // Berhenti di stasiun digambar DI JALUR: ujung ruas berikutnya (atau ruas sebelumnya) pada rel tervalidasi,
+          // bukan titik koordinat stasiun yang bisa bergeser dari rel.
+          const edge = info.next !== null ? { from: info.current!, to: info.next, at: 0 } : info.prev !== null ? { from: info.prev, to: info.current!, at: 1 } : null;
+          if (edge) {
+            const ck = `${it.key}:st:${edge.from}:${edge.to}`;
+            let path = this.composed.get(ck);
+            if (!path) {
+              const c = composePath(stops, edge.from, edge.to, this.geoms);
+              if (c.status === "ok") { path = c.path; if (this.composed.size >= COMPOSED_CACHE_MAX) this.composed.clear(); this.composed.set(ck, path); }
+              else if (c.status === "missing" && (force || view.contains(pos))) c.ids.forEach((i) => need.add(i));
+            }
+            if (path) pos = pointAlong(path, edge.at);
+          }
         } else {
           const a = stops[info.from!], b = stops[info.to!];
           const near = force || [a, b].some((s) => view.contains([s.lng!, s.lat!])) || view.contains([(a.lng! + b.lng!) / 2, (a.lat! + b.lat!) / 2]);
