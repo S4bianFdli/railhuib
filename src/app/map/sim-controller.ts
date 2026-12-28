@@ -1,5 +1,6 @@
 import * as maplibregl from "maplibre-gl";
 import { pointAlong, pathLength, type LngLat } from "@/lib/sim/route";
+import { stationLabel } from "@/lib/sim/label";
 import { composePath, decodeRunning, shouldUseLite, type Geoms, type RunningV2 } from "@/lib/sim/legs";
 import { SimClock, wibParts, fromWib, dayStartMs } from "@/lib/sim/clock";
 import { classifyTrain, datasetAvailability, type Availability, type Status } from "@/lib/sim/state";
@@ -330,9 +331,10 @@ export class SimController {
     const nx = nextI !== null ? S[nextI] : null;
     const nextT = nx ? (nx.arr ?? nx.dep) : null;
     const t = (simMs - it.dayStartMs) / 1000;
-    this.detail = { speedKmh: info.status === "at_station" ? 0 : speed, nextName: nx?.name ?? null, nextEtaS: nextT !== null ? nextT : null };
+    this.detail = { speedKmh: info.status === "at_station" ? 0 : speed, nextName: nx ? stationLabel(nx.station, nx.name) : null, nextEtaS: nextT !== null ? nextT : null };
     void t;
     if (!pos) return;
+    const lab = (st: { station: string; name: string } | undefined) => (st ? stationLabel(st.station, st.name) : "—");
     const hm = (v: number | null) => (v === null ? "—" : `${String(Math.floor(v / 3600) % 24).padStart(2, "0")}:${String(Math.floor((v % 3600) / 60)).padStart(2, "0")}`);
     if (!this.popup) {
       const body = document.createElement("div");
@@ -343,9 +345,9 @@ export class SimController {
     } else this.popup.setLngLat(pos);
     const body = this.popupBody!;
     const rows: [string, string][] = [
-      ["Rute", `${S[info.origin]?.name} → ${S[info.destination]?.name}`],
+      ["Rute", `${lab(S[info.origin])} – ${lab(S[info.destination])}`],
       ["Kecepatan", info.status === "at_station" ? "0 km/jam (berhenti di stasiun)" : this.detail.speedKmh !== null ? `± ${this.detail.speedKmh} km/jam (perkiraan dari jadwal)` : "—"],
-      ["Stasiun berikutnya", nx ? `${nx.name} (${hm(nextT)})` : "—"],
+      ["Stasiun berikutnya", nx ? `${lab(nx)} · ${hm(nextT)}` : "—"],
       ["Lokomotif", "Data belum tersedia (GAPEKA tidak memuat penugasan lokomotif)"],
     ];
     const sig = `${it.key}|` + rows.map((r) => r[1]).join("|");

@@ -5,6 +5,7 @@ import * as maplibregl from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addMapIcons } from "./icons";
 import { MapPanel, type StationItem } from "./map-panel";
+import { setStationDirectory } from "@/lib/sim/label";
 import { SimController, simActionsFrom, type SimStatus } from "./sim-controller";
 
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
@@ -101,30 +102,43 @@ export function StationMap() {
           },
         });
         let trackCtrl: AbortController | null = null;
+        let loaded: { w: number; s: number; e: number; n: number; z: number } | null = null;
+        let debounce: ReturnType<typeof setTimeout> | null = null;
         const loadTracks = async () => {
           const zoom = map.getZoom();
           const src = map.getSource("tracks") as maplibregl.GeoJSONSource | undefined;
           if (!src) return;
           if (zoom < 6) {
-            src.setData({ type: "FeatureCollection", features: [] });
+            if (loaded) src.setData({ type: "FeatureCollection", features: [] });
+            loaded = null;
             return;
           }
+          const zi = Math.min(Math.floor(zoom), 15); // zoom bulat: parameter permintaan identik antar pengguna -> cache CDN efektif
+          const b = map.getBounds();
+          // sudah tercakup oleh kotak yang termuat pada zoom bulat yang sama: tidak perlu permintaan baru
+          if (loaded && loaded.z === zi && b.getWest() >= loaded.w && b.getEast() <= loaded.e && b.getSouth() >= loaded.s && b.getNorth() <= loaded.n) return;
+          // kotak dibulatkan keluar ke grid (sel) sehingga permintaan dapat dipakai ulang; ditambah bantalan agar geser tak memicu muat ulang
+          const cell = 360 / Math.pow(2, zi) * 2;
+          const snapDown = (v: number) => Math.floor(v / cell) * cell;
+          const snapUp = (v: number) => Math.ceil(v / cell) * cell;
+          const box = { w: snapDown(b.getWest()), s: snapDown(b.getSouth()), e: snapUp(b.getEast()), n: snapUp(b.getNorth()), z: zi };
+          const tolerance = (360 / (256 * Math.pow(2, zi))) * 1.5;
+          const qs = new URLSearchParams({
+            bbox: [box.w, box.s, box.e, box.n].map((n) => n.toFixed(4)).join(","),
+            tolerance: tolerance.toFixed(6),
+            zoom: String(zi),
+          });
           trackCtrl?.abort();
           trackCtrl = new AbortController();
-          const b = map.getBounds();
-          const tolerance = (360 / (256 * Math.pow(2, zoom))) * 1.5; // ~1,5 piksel dalam derajat
-          const qs = new URLSearchParams({
-            bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((n) => n.toFixed(5)).join(","),
-            tolerance: tolerance.toFixed(6),
-          });
           try {
             const r = await fetch(`/api/tracks/geojson?${qs}`, { signal: trackCtrl.signal });
-            if (r.ok) src.setData((await r.json()) as GeoJSON.FeatureCollection);
+            if (r.ok) { src.setData((await r.json()) as GeoJSON.FeatureCollection); loaded = box; }
           } catch {
             /* dibatalkan atau gagal: jalur dibiarkan seperti sebelumnya */
           }
         };
-        map.on("moveend", loadTracks);
+        const scheduleTracks = () => { if (debounce) clearTimeout(debounce); debounce = setTimeout(() => void loadTracks(), 220); };
+        map.on("moveend", scheduleTracks);
         void loadTracks();
 
         map.addSource("stations", { type: "geojson", data: fc });
@@ -145,6 +159,10 @@ export function StationMap() {
         map.on("click", "station-points", (e) => {
           const f = e.features?.[0];
           if (!f) return;
+          // bila ada ikon kereta di titik yang sama, klik itu milik kereta (kartu kereta tidak boleh tertimpa popup stasiun)
+          const pad = 14;
+          const hit = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: ["sim-trains-dot"] });
+          if (hit.length) return;
           new maplibregl.Popup({ offset: 10 })
             .setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number])
             .setDOMContent(popupNode(f.properties as Props))
@@ -154,6 +172,7 @@ export function StationMap() {
           map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
           map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
         }
+        setStationDirectory(fc.features.map((f) => { const p = f.properties as Props; return { id: String(p.id), name: String(p.name ?? ""), code: p.code ?? null }; }));
         setStations(
           fc.features.map((f) => {
             const p = f.properties as Props;

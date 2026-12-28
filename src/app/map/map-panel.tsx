@@ -45,6 +45,12 @@ export function MapPanel({ phase, stations, onSelect, sim, actions }: Props) {
   const [near, setNear] = useState<{ s: StationItem; km: number }[] | null>(null);
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  // memilih kereta (klik ikon di peta) membuka panel & tab Kereta agar detailnya langsung terlihat
+  const [lastSel, setLastSel] = useState<string | null>(null);
+  if ((sim.selectedKey ?? null) !== lastSel) {
+    setLastSel(sim.selectedKey ?? null);
+    if (sim.selectedKey) { setTab("train"); setCollapsed(false); }
+  }
 
   const results = useMemo(() => {
     const t = q.trim().toLowerCase();

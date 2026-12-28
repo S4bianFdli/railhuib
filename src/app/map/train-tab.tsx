@@ -5,6 +5,7 @@ import type { SimActions, SimStatus } from "./sim-controller";
 import { fmtHms } from "@/lib/sim/clock";
 import { STATUS_LABEL, type Status } from "@/lib/sim/state";
 import type { TrainItem } from "@/lib/sim/filter";
+import { stationLabel } from "@/lib/sim/label";
 
 const LIST_CAP = 50;
 const STATUS_ORDER: Status[] = ["in_transit", "at_station", "scheduled", "completed", "unresolved_route", "data_unavailable"];
@@ -102,7 +103,7 @@ export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: Si
           <Row
             key={it.key} k={it.key} selected={it.key === sim.selectedKey} status={it.info.status}
             title={`KA ${it.trip.trainNumber}${it.trip.trainName ? ` · ${it.trip.trainName}` : ""}`}
-            route={`${it.trip.stops[it.info.origin]?.name} ${stopTime(it.trip.stops[it.info.origin])} → ${it.trip.stops[it.info.destination]?.name} ${t(it.trip.stops[it.info.destination].arr ?? it.trip.stops[it.info.destination].dep)}`}
+            route={`${stationLabel(it.trip.stops[it.info.origin].station, it.trip.stops[it.info.origin].name)} ${stopTime(it.trip.stops[it.info.origin])} – ${stationLabel(it.trip.stops[it.info.destination].station, it.trip.stops[it.info.destination].name)} ${t(it.trip.stops[it.info.destination].arr ?? it.trip.stops[it.info.destination].dep)}`}
             select={actions.select} focus={actions.focus}
           />
         ))}
@@ -116,7 +117,7 @@ export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: Si
 function Detail({ item, extra, onClose, onFocus }: { item: TrainItem; extra: SimStatus["selectedDetail"] | null; onClose: () => void; onFocus: () => void }) {
   const { trip, info } = item;
   const S = trip.stops;
-  const at = (i: number | null) => (i === null ? "—" : `${S[i].name} (${t(S[i].arr ?? S[i].dep)}${S[i].arr !== null && S[i].dep !== null && S[i].arr !== S[i].dep ? `–${t(S[i].dep)}` : ""})`);
+  const at = (i: number | null) => (i === null ? "—" : `${stationLabel(S[i].station, S[i].name)} (${t(S[i].arr ?? S[i].dep)}${S[i].arr !== null && S[i].dep !== null && S[i].arr !== S[i].dep ? `–${t(S[i].dep)}` : ""})`);
   return (
     <section aria-label="Detail kereta" className="rounded-lg border border-zinc-600 bg-zinc-800 p-2 text-xs">
       <div className="flex items-start justify-between gap-2">
