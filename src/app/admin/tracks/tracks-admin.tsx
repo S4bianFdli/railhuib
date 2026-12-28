@@ -50,7 +50,10 @@ export function TracksAdmin() {
   const analyze = () => guard(async () => {
     if (!ids) return;
     for (let i = 0; i < 100; i++) { const r = await post<{ region_remaining?: number }>("/api/admin/tracks/analyze", { source: ids.source, step: "region" }); setMsg(`Wilayah: sisa ${r.region_remaining}`); if (!r.region_remaining) break; }
-    for (const step of ["duplicates", "routing_a", "routing_b", "routing_c", "gaps"] as const) { setMsg(`Analisis: ${step}…`); await post("/api/admin/tracks/analyze", { source: ids.source, step }); }
+    for (const step of ["duplicates", "routing_a", "routing_b", "routing_c", "gaps"] as const) { setMsg(`Analisis: ${step}…`);
+      // Setiap langkah idempoten: bila kena batas waktu database sesaat, ulangi sampai 3 kali.
+      for (let a = 0; ; a++) { try { await post("/api/admin/tracks/analyze", { source: ids.source, step }); break; } catch (e) { if (a >= 2) throw e; setMsg(`Analisis: ${step} diulang (${a + 2}/3)…`); } }
+    }
     setMsg("Analisis selesai."); await refresh(ids.source, ids.batch);
   });
 
