@@ -3,7 +3,7 @@ import { z } from "zod";
 import { authErrorResponse, requireRole } from "@/lib/auth/rbac";
 import { gapekaClient, gapekaDbError } from "@/lib/gapeka/api";
 
-const body = z.object({ source: z.uuid(), step: z.enum(["region", "duplicates", "routing", "gaps"]) });
+const body = z.object({ source: z.uuid(), step: z.enum(["region", "duplicates", "routing", "routing_a", "routing_b", "routing_c", "gaps"]) });
 
 /** POST: satu langkah analisis (region dipanggil berulang sampai region_remaining = 0). Khusus Admin. */
 export async function POST(request: NextRequest) {

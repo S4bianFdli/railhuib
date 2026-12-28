@@ -50,7 +50,7 @@ export function TracksAdmin() {
   const analyze = () => guard(async () => {
     if (!ids) return;
     for (let i = 0; i < 100; i++) { const r = await post<{ region_remaining?: number }>("/api/admin/tracks/analyze", { source: ids.source, step: "region" }); setMsg(`Wilayah: sisa ${r.region_remaining}`); if (!r.region_remaining) break; }
-    for (const step of ["duplicates", "routing", "gaps"] as const) { setMsg(`Analisis: ${step}…`); await post("/api/admin/tracks/analyze", { source: ids.source, step }); }
+    for (const step of ["duplicates", "routing_a", "routing_b", "routing_c", "gaps"] as const) { setMsg(`Analisis: ${step}…`); await post("/api/admin/tracks/analyze", { source: ids.source, step }); }
     setMsg("Analisis selesai."); await refresh(ids.source, ids.batch);
   });
 
@@ -79,6 +79,13 @@ export function TracksAdmin() {
             if (!res.ok) throw new Error(`Data bawaan tidak ditemukan (HTTP ${res.status}).`);
             await onFile(new File([await res.blob()], "railway_tracks_java_sumatra.geojson", { type: "application/geo+json" }));
           })}>Muat data bawaan (jalur Jawa &amp; Sumatra, 11,8 MB)</button>
+          <button type="button" className={btn} disabled={busy} onClick={() => guard(async () => {
+            // Pakai kembali staging yang sudah terisi (tanpa mengimpor ulang) untuk melanjutkan Analisis/Promosi setelah halaman dimuat ulang.
+            const created = await post<{ source: string; batch: string }>("/api/admin/tracks/source", {
+              name: "OSM jalur rel — railway_tracks_java_sumatra.geojson", fileName: "railway_tracks_java_sumatra.geojson", url: "https://www.openstreetmap.org/copyright",
+            });
+            setIds(created); await refresh(created.source, created.batch); setMsg("Memakai staging yang sudah ada. Lanjutkan ke Analisis.");
+          })}>Lanjutkan dari staging yang ada</button>
           <span className="text-xs text-zinc-500">Memakai alur impor yang sama; aman diulang.</span>
         </div>
         {fileInfo && <p className="text-sm text-zinc-500">{fileInfo}</p>}

@@ -120,6 +120,13 @@ await step('routing');
 const [rv] = await q(`select routing_status, review_status from public.railway_track_staging where id='${gu.id}'`);
 ok('keputusan Admin dipertahankan setelah analisis ulang', rv.routing_status === 'validated' && rv.review_status === 'approved');
 await q(`select public.review_track_staging(array['${gu.id}']::uuid[],'reset',null)`); await step('routing'); await step('gaps');
+// routing dipecah a/b/c (agar tiap panggilan < 8 dtk di production): hasil harus identik dengan 'routing' utuh
+const sig = async () => (await q(`select md5(string_agg(osm_id::text || routing_status || array_to_string(routing_reasons, ','), '|' order by osm_id)) h, count(*) filter (where routing_status='validated')::int v, coalesce(sum(component_size) filter (where routing_status='validated'),0)::bigint cs from public.railway_track_staging where source_id=$1`, [src]))[0];
+const whole = await sig();
+for (const s2 of ['routing_a', 'routing_b', 'routing_c']) await step(s2);
+const parts = await sig();
+ok('routing_a+b+c menghasilkan status & alasan identik dengan routing utuh', whole.h === parts.h && whole.v === parts.v && String(whole.cs) === String(parts.cs), `${whole.v} vs ${parts.v}`);
+ok('routing_b tanpa routing_a tidak merusak data (idempoten)', await (async () => { await step('routing_b'); await step('routing_c'); const x = await sig(); return x.h === whole.h; })());
 
 // ---- promosi: dry-run, rollback, nyata
 const [{ r: dry }] = await q(`select public.promote_track_source($1,true) r`, [src]);
