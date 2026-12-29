@@ -2,30 +2,10 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-export type Stop = { id: string; name: string; code: string | null; arr: number | null; dep: number | null; pass: boolean };
+import { hm, progress, wib, type Stop } from "@/lib/train-status";
+export type { Stop };
 type Props = { trainNumber: string; trainName: string | null; stops: Stop[]; operatingDays: number; validFrom: string | null; validUntil: string | null };
-
-const hm = (s: number | null) => (s === null ? "—" : `${String(Math.floor((s % 86400) / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}${s >= 86400 ? "+1" : ""}`);
 const FOLLOW = "railhub-follow";
-
-function wib(now: number) {
-  const d = new Date(now + 7 * 3600_000); // WIB
-  return { s: d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds(), dow: (d.getUTCDay() + 6) % 7, date: d.toISOString().slice(0, 10) };
-}
-
-/** Status dari jadwal (BUKAN GPS): belum berangkat / di antara dua stasiun / berhenti / sudah tiba. */
-function progress(stops: Stop[], t: number) {
-  const first = stops[0].dep ?? stops[0].arr ?? 0, last = stops[stops.length - 1].arr ?? stops[stops.length - 1].dep ?? 0;
-  if (t < first) return { phase: "before" as const, idx: 0 };
-  if (t > last) return { phase: "done" as const, idx: stops.length - 1 };
-  for (let i = 0; i < stops.length; i++) {
-    const a = stops[i].arr ?? stops[i].dep ?? 0, d = stops[i].dep ?? stops[i].arr ?? 0;
-    if (t >= a && t <= d && !stops[i].pass) return { phase: "at" as const, idx: i };
-    const nx = stops[i + 1];
-    if (nx && t > d && t < (nx.arr ?? nx.dep ?? 0)) return { phase: "between" as const, idx: i };
-  }
-  return { phase: "between" as const, idx: 0 };
-}
 
 export function TrainProgress({ trainNumber, trainName, stops, operatingDays, validFrom, validUntil }: Props) {
   const [now, setNow] = useState<number | null>(null);
