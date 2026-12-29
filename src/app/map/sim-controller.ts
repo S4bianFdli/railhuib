@@ -111,13 +111,14 @@ export class SimController {
   private tripStatus = new Map<string, { kind: string; minutes: number; note: string | null; date: string }>();
   private saranaPhoto = new Map<string, { url: string; credit: string | null }>();
   private iconVer = 0;
-  private onSarana = () => { void this.loadSarana(); };
+  private onSarana = () => { void this.loadSarana(true); };
   private sarTimer: ReturnType<typeof setInterval> | null = null;
 
   /** Ikon per nomor KA: foto unit > foto standar seri > ikon kereta biasa. Kredit foto ikut ditampilkan di kartu kereta. */
-  async loadSarana() {
+  async loadSarana(fresh = false) {
     try {
-      const res = await fetch("/api/sightings/summary");
+      // fresh: lewati cache CDN/peramban (dipakai segera setelah pengguna mengirim sensus/suara)
+      const res = await fetch(fresh ? `/api/sightings/summary?t=${Date.now()}` : "/api/sightings/summary", fresh ? { cache: "no-store" } : undefined);
       if (!res.ok) return;
       const { data } = (await res.json()) as { data: { train_number: string; sarana_kind: string; sarana_class: string | null; unit_number: string; livery_text: string | null; photo_path?: string | null; photo_credit?: string | null }[] | null };
       const m = new Map<string, string>(), tx = new Map<string, string>(), ph = new Map<string, { url: string; credit: string | null }>();
