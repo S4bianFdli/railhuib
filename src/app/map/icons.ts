@@ -69,3 +69,22 @@ export function locoIcon(series: string, livery: string | null) {
 export function ensureLocoIcon(map: maplibregl.Map, id: string, series: string, livery: string | null) {
   if (!map.hasImage(id)) map.addImage(id, locoIcon(series, livery), { pixelRatio: S });
 }
+
+/** Ikon dari foto lokomotif (potongan bulat 40 px, bingkai kuning). Gagal memuat -> pemanggil memakai ikon seri. */
+export async function ensurePhotoIcon(map: maplibregl.Map, id: string, url: string): Promise<boolean> {
+  if (map.hasImage(id)) return true;
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) return false;
+    const bmp = await createImageBitmap(await res.blob());
+    const D = 40;
+    const { g } = canvas(D + 6, D + 6);
+    g.beginPath(); g.arc((D + 6) / 2, (D + 6) / 2, (D + 6) / 2 - 0.5, 0, 7); g.fillStyle = "#fbbf24"; g.fill();
+    g.save(); g.beginPath(); g.arc((D + 6) / 2, (D + 6) / 2, D / 2, 0, 7); g.clip();
+    const k = Math.max(D / bmp.width, D / bmp.height);
+    g.drawImage(bmp, (D + 6) / 2 - (bmp.width * k) / 2, (D + 6) / 2 - (bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+    g.restore();
+    map.addImage(id, g.getImageData(0, 0, (D + 6) * S, (D + 6) * S), { pixelRatio: S });
+    return true;
+  } catch { return false; }
+}

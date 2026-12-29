@@ -45,10 +45,15 @@ ok("KLB: tanpa peringatan", k?.warnings.length === 0);
 ok("KLB: Ls = melintas, SK/YK berhenti", k?.stops[1].pass === true && k?.stops[0].pass === false && k?.stops[10].pass === false);
 ok("KLB: catatan Menyusul 733F di KT", k?.stops[6].note === "Menyusul 733F");
 ok("KLB: rangkaian", k?.formation === "Duksar KCI");
-const doc = k ? klbToInterchange(k, "KLB 19-31 Des 2026") : null;
+const doc = k ? klbToInterchange(k, "KLB 19-31 Des 2026", ["mon", "thu"]) : null;
 ok("KLB: lolos skema railhub-gapeka/1", !!doc && interchangeSchema.safeParse(doc).success);
 ok("KLB: awal hanya depart, akhir hanya arrive", doc?.trips[0].stops[0].arrive === undefined && doc?.trips[0].stops[10].depart === undefined);
 
+ok("posisi terakhir (Pcc) menempel pada kandidat", w1[0]?.position === "Merapat Walikukun (08.34)");
+import { detectDays } from "../../src/lib/klb-parse";
+ok("hari tidak ditebak dari rentang tanggal", detectDays("Sabtu, 19 Desember s.d Kamis, 31 Desember 2026") === null);
+ok("hari eksplisit terbaca", JSON.stringify(detectDays("KLB berjalan setiap hari Senin dan Kamis")) === JSON.stringify(["mon", "thu"]));
+ok("days masuk ke dokumen", JSON.stringify(doc?.trips[0].days) === JSON.stringify(["mon", "thu"]));
 let bad = 0;
 for (const [n, v] of t) { console.log(`${v ? "PASS" : "FAIL"}  ${n}`); if (!v) bad++; }
 console.log(`\n${t.length - bad}/${t.length} lulus`);

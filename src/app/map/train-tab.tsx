@@ -32,7 +32,7 @@ export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: Si
   if (sim.availability && !sim.availability.ok && sim.availability.code === "NO_ACTIVE_DATASET") {
     return (
       <div className="rounded-xl bg-zinc-800 p-3">
-        <p className="font-medium">Posisi menurut jadwal (waktu nyata)</p>
+        <p className="font-medium">Kereta</p>
         <p className="mt-1 text-xs text-zinc-400">
           Belum ada dataset GAPEKA aktif, jadi belum ada kereta yang dapat ditampilkan. Posisi kereta dihitung dari jadwal
           dan geometri jalur (Schedule-Based Simulation), bukan posisi GPS.
@@ -50,13 +50,7 @@ export default function TrainTab({ sim, actions }: { sim: SimStatus; actions: Si
       </p>
 
       <div className="rounded-lg bg-zinc-800 p-2 text-xs text-zinc-300" role="group" aria-label="Waktu nyata">
-        <p className="font-medium text-zinc-100">Posisi kereta menurut jadwal, waktu nyata</p>
-        {clock && (
-          <p data-testid="sim-clock" className="mt-1 text-sm text-zinc-100">
-            {clock.date} {fmtHms(clock.s)} WIB · waktu nyata
-          </p>
-        )}
-        <div role="status" className="mt-2">
+        <div role="status">
           {sim.availability && !sim.availability.ok && <p className="text-amber-300">Data tidak tersedia: tanggal hari ini di luar masa berlaku GAPEKA aktif.</p>}
           {sim.phase === "loading" && <p>Memuat perjalanan…</p>}
           {sim.phase === "zoom_in" && <p>Perbesar peta (zoom ≥ 8) untuk melihat kereta. {sim.running} KA sedang berjalan menurut jadwal saat ini.</p>}
@@ -142,7 +136,7 @@ function Detail({ item, extra, onClose, onFocus }: { item: TrainItem; extra: Sim
       </dl>
       <SensusPanel key={trip.trainNumber} trainNumber={trip.trainNumber} trainName={trip.trainName ?? null} />
       <button type="button" onClick={onFocus} className="mt-2 rounded border border-zinc-600 px-2 py-0.5">Pusatkan peta</button>
-      <p className="mt-2 text-zinc-500">Rute (garis merah di peta) hanya ruas yang tervalidasi; ruas lain tidak ditebak. Sumber: GAPEKA aktif. Posisi dihitung dari jadwal secara waktu nyata, bukan GPS.</p>
+      <p className="mt-2 text-zinc-500">Rute (garis merah di peta) hanya ruas yang tervalidasi; ruas lain tidak ditebak. Sumber: GAPEKA aktif. Posisi dihitung dari jadwal, bukan GPS.</p>
     </section>
   );
 }

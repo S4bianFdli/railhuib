@@ -65,7 +65,17 @@ export function parseKlb(text: string): KlbParsed | null {
 }
 
 /** Dokumen "railhub-gapeka/1" (mode partial) dari satu KLB. */
-export function klbToInterchange(k: KlbParsed, versionName: string) {
+export type Dow = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+const DOW_ID: Record<string, Dow> = { senin: "mon", selasa: "tue", rabu: "wed", kamis: "thu", jumat: "fri", "jum'at": "fri", sabtu: "sat", minggu: "sun" };
+/** Hari berjalan HANYA bila teks menyebut eksplisit ("setiap/tiap/hanya hari Senin, Kamis"). Rentang "Sabtu … s.d Kamis …" adalah tanggal berlaku, bukan hari berjalan. */
+export function detectDays(text: string): Dow[] | null {
+  const m = /\b(?:setiap|tiap|hanya)\s+(?:hari\s+)?((?:senin|selasa|rabu|kamis|jum'?at|sabtu|minggu)(?:\s*(?:,|dan|&|\/)\s*(?:senin|selasa|rabu|kamis|jum'?at|sabtu|minggu))*)/i.exec(text);
+  if (!m) return null;
+  const out = [...m[1].toLowerCase().matchAll(/senin|selasa|rabu|kamis|jum'?at|sabtu|minggu/g)].map((x) => DOW_ID[x[0].replace("jumat", "jumat")]);
+  return [...new Set(out)];
+}
+
+export function klbToInterchange(k: KlbParsed, versionName: string, days: Dow[]) {
   const notes = [k.purpose, k.formation ? `Rangkaian: ${k.formation}` : null, ...k.stops.filter((s) => s.note).map((s) => `${s.station}: ${s.note}`)].filter(Boolean).join(" | ").slice(0, 3900);
   return {
     format: "railhub-gapeka/1" as const,
@@ -76,7 +86,7 @@ export function klbToInterchange(k: KlbParsed, versionName: string) {
       trainName: `KLB ${k.kind}${k.formation ? ` (${k.formation})` : ""}`.slice(0, 120),
       serviceType: `KLB ${k.kind}`.slice(0, 80),
       category: "KLB",
-      days: "daily" as const,
+      days,
       validFrom: k.validFrom ?? undefined,
       validUntil: k.validUntil ?? undefined,
       sourceRef: `${k.orderRef ?? k.trainNumber} · WhatsApp DJKA`.slice(0, 300),

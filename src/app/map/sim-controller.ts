@@ -2,7 +2,7 @@ import * as maplibregl from "maplibre-gl";
 import { pointAlong, pathLength, type LngLat } from "@/lib/sim/route";
 import { stationLabel } from "@/lib/sim/label";
 import { iconKey } from "@/lib/sarana";
-import { ensureLocoIcon } from "./icons";
+import { ensureLocoIcon, ensurePhotoIcon } from "./icons";
 import { composePath, decodeRunning, shouldUseLite, type Geoms, type RunningV2 } from "@/lib/sim/legs";
 import { SimClock, wibParts, fromWib, dayStartMs } from "@/lib/sim/clock";
 import { classifyTrain, datasetAvailability, type Availability, type Status } from "@/lib/sim/state";
@@ -118,12 +118,15 @@ export class SimController {
     try {
       const res = await fetch("/api/sightings/summary");
       if (!res.ok) return;
-      const { data } = (await res.json()) as { data: { train_number: string; sarana_kind: string; sarana_class: string | null; unit_number: string; livery_text: string | null }[] | null };
+      const { data } = (await res.json()) as { data: { train_number: string; sarana_kind: string; sarana_class: string | null; unit_number: string; livery_text: string | null; photo_path?: string | null }[] | null };
       const m = new Map<string, string>(), tx = new Map<string, string>();
       for (const r of data ?? []) {
         tx.set(r.train_number, `${r.unit_number}${r.livery_text ? ` · livery ${r.livery_text}` : ""} (penilaian komunitas)`);
         if (r.sarana_kind !== "locomotive" || !r.sarana_class) continue;
         const id = iconKey(r.sarana_class, r.livery_text);
+        // foto seri (+livery) bila ada; jika tidak, ikon seri (berlivery bila unit terdaftar berlivery)
+        const pid = r.photo_path ? `photo-${id}` : null;
+        if (pid && r.photo_path && (await ensurePhotoIcon(this.map, pid, `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery-photos/${r.photo_path}`))) { m.set(r.train_number, pid); continue; }
         ensureLocoIcon(this.map, id, r.sarana_class, r.livery_text);
         m.set(r.train_number, id);
       }

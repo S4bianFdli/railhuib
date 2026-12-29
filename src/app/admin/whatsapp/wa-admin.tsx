@@ -26,7 +26,7 @@ export function WaAdmin() {
     const { data: u } = await sb.auth.getUser();
     const rows = pick.map((c) => ({
       train_number: c.trainNumber, observed_on: c.observedOn, sarana_kind: "locomotive", unit_number: c.unit, sarana_class: c.cls, depot: c.depot,
-      note: "Sumber: saluran WhatsApp (diinput admin)", submitted_by: u.user?.id,
+      note: `Sumber: saluran WhatsApp (diinput admin)${c.position ? ` · posisi terakhir: ${c.position}` : ""}`.slice(0, 300), submitted_by: u.user?.id,
     }));
     const { error } = await sb.from("train_sightings").upsert(rows, { onConflict: "submitted_by,train_number,observed_on,unit_number", ignoreDuplicates: true });
     setBusy(false);
@@ -45,7 +45,7 @@ export function WaAdmin() {
             {cands.map((c, i) => (
               <li key={i} className="flex items-start gap-2">
                 <input type="checkbox" checked={c.on} onChange={(e) => setCands(cands.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} className="mt-1" aria-label={`Pilih KA ${c.trainNumber}`} />
-                <span><strong>KA {c.trainNumber}</strong> · {c.unit}{c.depot ? ` · depo ${c.depot}` : ""} · {c.observedOn}<span className="block text-xs text-zinc-500">{c.raw}</span></span>
+                <span><strong>KA {c.trainNumber}</strong> · {c.unit}{c.depot ? ` · depo ${c.depot}` : ""} · {c.observedOn}{c.position ? ` · posisi terakhir: ${c.position}` : ""}<span className="block text-xs text-zinc-500">{c.raw}</span></span>
               </li>
             ))}
           </ul>

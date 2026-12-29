@@ -23,7 +23,6 @@ export default function SensusPanel({ trainNumber, trainName }: { trainNumber: s
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState("locomotive");
   const [unit, setUnit] = useState("");
-  const [livery, setLivery] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -53,13 +52,13 @@ export default function SensusPanel({ trainNumber, trainName }: { trainNumber: s
     const { error } = await sb.from("train_sightings").insert({
       train_number: trainNumber, train_name: trainName, sarana_kind: kind,
       unit_number: p?.unit ?? raw.toUpperCase(), sarana_class: p?.cls ?? null, depot: p?.depot ?? null,
-      livery_text: livery.trim() || null, note: note.trim() || null,
+      note: note.trim() || null,
     });
     setBusy(false);
     if (error) {
       return setMsg({ ok: false, text: error.code === "23505" ? "Penampakan yang sama sudah Anda kirim hari ini." : error.code === "42501" ? "Masuk dulu untuk mengirim sensus." : "Gagal mengirim sensus." });
     }
-    setUnit(""); setLivery(""); setNote(""); setOpen(false);
+    setUnit(""); setNote(""); setOpen(false);
     setMsg({ ok: true, text: "Terkirim. Menunggu penilaian pengguna lain (bukan verifikasi resmi)." });
     await load(); notify();
   }
@@ -93,14 +92,11 @@ export default function SensusPanel({ trainNumber, trainName }: { trainNumber: s
             <p className="text-zinc-400">Terbaca: seri <strong>{parsed.cls ?? "tidak dikenali"}</strong>, unit <strong>{parsed.unit}</strong>{parsed.depot ? <>, depo <strong>{parsed.depot}</strong></> : ", depo tidak diisi"}.
               {parsed.assumedPrefix && " Kode CC/BB ditambahkan otomatis dari angka seri; koreksi bila salah."}</p>
           )}
-          <label className="flex flex-col gap-0.5">Livery khusus (kosongkan bila livery biasa)
-            <input value={livery} onChange={(e) => setLivery(e.target.value)} maxLength={80} className={field} placeholder="mis. nama livery" />
-          </label>
           <label className="flex flex-col gap-0.5">Catatan (opsional)
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className={field} />
           </label>
           <button type="submit" disabled={busy} className="self-start rounded bg-blue-700 px-3 py-1.5 font-medium disabled:opacity-50">{busy ? "Mengirim…" : "Kirim sensus"}</button>
-          <p className="text-zinc-500">Ikon KA di peta berganti ke seri lokomotif (dan penanda livery bila diisi) setelah penilaian komunitas tidak negatif.</p>
+          <p className="text-zinc-500">Livery tidak perlu diisi: bila nomor lokomotif ada di daftar berlivery, ikon peta otomatis memakai lokomotif berlivery. Data sensus dihapus otomatis setelah KA tiba di tujuan. Dilarang memalsukan nomor sarana maupun lokasi.</p>
         </form>
       )}
 

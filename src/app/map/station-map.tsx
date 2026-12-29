@@ -35,6 +35,13 @@ function popupNode(p: Props): HTMLElement {
     p.verification === "verified" ? "Terverifikasi" : "Belum terverifikasi",
     "margin-top:4px;font-size:12px;color:" + (p.verification === "verified" ? "#166534" : "#92400e"),
   );
+  if (p.id && /^STA-\d+$/.test(p.id)) {
+    const a = document.createElement("a");
+    a.href = `/stasiun/${p.id}`;
+    a.textContent = "Lihat jadwal stasiun →";
+    a.style.cssText = "display:inline-block;margin-top:6px;font-weight:600;color:#0369a1";
+    el.appendChild(a);
+  }
   return el;
 }
 
