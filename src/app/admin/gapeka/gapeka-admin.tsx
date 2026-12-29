@@ -123,12 +123,17 @@ export function GapekaAdmin() {
         <label className="text-sm font-medium" htmlFor="gfile">Unggah dokumen GAPEKA (.json, maks. 30 MB)</label>
         <input id="gfile" type="file" accept="application/json,.json" disabled={busy} onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} className="text-sm" />
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={busy} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700"
-            onClick={async () => {
-              const res = await fetch("/data/gapeka-jawa-2026.json");
-              if (!res.ok) return setMsg({ ok: false, text: `Data bawaan tidak ditemukan (HTTP ${res.status}).` });
-              await onFile(new File([await res.blob()], "gapeka-jawa-2026.json", { type: "application/json" }));
-            }}>Muat data bawaan (GAPEKA Jawa 2026, 2.089 perjalanan)</button>
+          {[
+            { file: "gapeka-jawa-2026.json", label: "Muat data bawaan (GAPEKA Jawa 2026, 2.089 perjalanan)" },
+            { file: "gapeka-sumatra-2026.json", label: "Muat GAPEKA Sumatra 2026 (417 perjalanan, parsial)" },
+          ].map((b) => (
+            <button key={b.file} type="button" disabled={busy} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700"
+              onClick={async () => {
+                const res = await fetch(`/data/${b.file}`);
+                if (!res.ok) return setMsg({ ok: false, text: `Data bawaan tidak ditemukan (HTTP ${res.status}).` });
+                await onFile(new File([await res.blob()], b.file, { type: "application/json" }));
+              }}>{b.label}</button>
+          ))}
           <span className="text-xs text-zinc-500">Membuat versi draft lalu memvalidasi; tidak mengaktifkan.</span>
         </div>
         {busy && <p className="text-sm text-zinc-500" role="status">Memproses… (impor ribuan perjalanan bisa memakan waktu)</p>}
