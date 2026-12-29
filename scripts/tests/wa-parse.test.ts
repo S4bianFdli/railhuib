@@ -16,6 +16,39 @@ ok("parseUnit contoh pengguna", p?.unit === "CC 204 03 01" && p.cls === "CC 204"
 const q = parseUnit("CC 201 05 12");
 ok("parseUnit tanpa depo", q?.cls === "CC 201" && q.depot === null && !q.assumedPrefix);
 
+import { parseKlb, klbToInterchange } from "../../src/lib/klb-parse";
+import { interchangeSchema } from "../../src/lib/gapeka/interchange";
+const w1 = parseWaText("*CC206 13 63 YK🌧️ - KA 181 Madiun Jaya*\n_*[ Madiun - Pasar Senen ]*_\nPcc : Merapat Walikukun {08.34}\n_*#DJKA²K²⁶ || Wong©NBO*_", "2026-12-29");
+ok("pesan WA nyata: 1 kandidat", w1.length === 1);
+ok("pesan WA nyata: KA 181, CC 206 13 63, depo YK", w1[0]?.trainNumber === "181" && w1[0]?.unit === "CC 206 13 63" && w1[0]?.depot === "YK");
+const KLB = `*Guna Pengaturan Ulang Penyesuaian Stabling KA 734F CL Yogyakarta*
+Sabtu, 19 Desember s.d Kamis, 31 Desember 2026
+
+*D6/10189 KLB KRL SK - YK*
+SK    14:49
+SLO    Ls    14:53
+PWS    Ls    14:56
+GW    Ls    15:02
+DL    Ls    15:07
+CE    Ls    15:13
+KT    Ls    15:21  Menyusul 733F
+SWT    Ls    15:27
+BBN    Ls    15:32
+LPN    Ls    15:45
+YK    15:49
+
+*Rangkaian : Duksar KCI*`;
+const k = parseKlb(KLB);
+ok("KLB: terbaca", !!k && k.trainNumber === "10189" && k.orderRef === "D6/10189" && k.stops.length === 11);
+ok("KLB: tanggal", k?.validFrom === "2026-12-19" && k?.validUntil === "2026-12-31");
+ok("KLB: tanpa peringatan", k?.warnings.length === 0);
+ok("KLB: Ls = melintas, SK/YK berhenti", k?.stops[1].pass === true && k?.stops[0].pass === false && k?.stops[10].pass === false);
+ok("KLB: catatan Menyusul 733F di KT", k?.stops[6].note === "Menyusul 733F");
+ok("KLB: rangkaian", k?.formation === "Duksar KCI");
+const doc = k ? klbToInterchange(k, "KLB 19-31 Des 2026") : null;
+ok("KLB: lolos skema railhub-gapeka/1", !!doc && interchangeSchema.safeParse(doc).success);
+ok("KLB: awal hanya depart, akhir hanya arrive", doc?.trips[0].stops[0].arrive === undefined && doc?.trips[0].stops[10].depart === undefined);
+
 let bad = 0;
 for (const [n, v] of t) { console.log(`${v ? "PASS" : "FAIL"}  ${n}`); if (!v) bad++; }
 console.log(`\n${t.length - bad}/${t.length} lulus`);

@@ -18,6 +18,7 @@ const tools: Item[] = [
   { href: "/admin/sensus", name: "Antrean Sensus", desc: "Terima, tolak, atau gabungkan pengajuan data sarana." },
   { href: "/admin/routes/connectivity", name: "Konektivitas rute", desc: "Periksa keterhubungan jaringan rute." },
   { href: "/admin/galeri", name: "Galeri & aturan sarana", desc: "Moderasi foto dan aturan KA → seri lokomotif." },
+  { href: "/admin/klb", name: "KLB dari teks", desc: "Tempel pengumuman KLB → versi GAPEKA draft parsial." },
   { href: "/admin/whatsapp", name: "Data WhatsApp", desc: "Tempel teks saluran, ekstrak sensus lokomotif." },
   { href: "/admin/stations", name: "Editor stasiun", desc: "Ubah data stasiun." },
   { href: "/admin/import/stations", name: "Impor stasiun", desc: "Unggah dan pratinjau stasiun sebelum disimpan." },
