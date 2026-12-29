@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteNav } from "@/components/site-nav";
 import { createClient } from "@/lib/supabase/server";
@@ -50,7 +51,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                 <tr key={`${r.train_number}-${i}`} className="border-t border-white/5">
                   <td className="p-3 font-mono">{r.is_pass ? "Lewat" : hm(r.arrival_s)}</td>
                   <td className="p-3 font-mono">{r.is_pass ? hm(r.departure_s ?? r.arrival_s) : hm(r.departure_s)}</td>
-                  <td className="p-3"><strong>{r.train_number}</strong> <span className="text-zinc-400">{r.train_name ?? ""}</span></td>
+                  <td className="p-3"><Link href={`/kereta/${encodeURIComponent(r.train_number)}`} className="hover:underline"><strong>{r.train_number}</strong></Link> <span className="text-zinc-400">{r.train_name ?? ""}</span></td>
                   <td className="p-3 text-zinc-300">{r.origin} → {r.destination}</td>
                   <td className="p-3 text-zinc-400">{days(r.operating_days)}{r.valid_from ? ` · ${r.valid_from}${r.valid_until && r.valid_until !== r.valid_from ? ` s.d ${r.valid_until}` : ""}` : ""}</td>
                 </tr>

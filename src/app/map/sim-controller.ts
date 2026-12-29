@@ -1,8 +1,7 @@
 import * as maplibregl from "maplibre-gl";
 import { pointAlong, pathLength, type LngLat } from "@/lib/sim/route";
 import { stationLabel } from "@/lib/sim/label";
-import { iconKey } from "@/lib/sarana";
-import { ensureLocoIcon, ensurePhotoIcon } from "./icons";
+import { ensurePhotoIcon } from "./icons";
 import { composePath, decodeRunning, shouldUseLite, type Geoms, type RunningV2 } from "@/lib/sim/legs";
 import { SimClock, wibParts, fromWib, dayStartMs } from "@/lib/sim/clock";
 import { classifyTrain, datasetAvailability, type Availability, type Status } from "@/lib/sim/state";
@@ -109,28 +108,27 @@ export class SimController {
   private detail: SimStatus["selectedDetail"] = null;
   private icons = new Map<string, string>();
   private saranaText = new Map<string, string>();
+  private saranaPhoto = new Map<string, { url: string; credit: string | null }>();
   private iconVer = 0;
   private onSarana = () => { void this.loadSarana(); };
   private sarTimer: ReturnType<typeof setInterval> | null = null;
 
-  /** Ikon lokomotif per nomor KA dari penampakan komunitas (seri + livery bila ada). */
+  /** Ikon per nomor KA: foto unit > foto standar seri > ikon kereta biasa. Kredit foto ikut ditampilkan di kartu kereta. */
   async loadSarana() {
     try {
       const res = await fetch("/api/sightings/summary");
       if (!res.ok) return;
-      const { data } = (await res.json()) as { data: { train_number: string; sarana_kind: string; sarana_class: string | null; unit_number: string; livery_text: string | null; photo_path?: string | null }[] | null };
-      const m = new Map<string, string>(), tx = new Map<string, string>();
+      const { data } = (await res.json()) as { data: { train_number: string; sarana_kind: string; sarana_class: string | null; unit_number: string; livery_text: string | null; photo_path?: string | null; photo_credit?: string | null }[] | null };
+      const m = new Map<string, string>(), tx = new Map<string, string>(), ph = new Map<string, { url: string; credit: string | null }>();
       for (const r of data ?? []) {
         tx.set(r.train_number, `${r.unit_number}${r.livery_text ? ` · livery ${r.livery_text}` : ""} (penilaian komunitas)`);
-        if (r.sarana_kind !== "locomotive" || !r.sarana_class) continue;
-        const id = iconKey(r.sarana_class, r.livery_text);
-        // foto seri (+livery) bila ada; jika tidak, ikon seri (berlivery bila unit terdaftar berlivery)
-        const pid = r.photo_path ? `photo-${id}` : null;
-        if (pid && r.photo_path && (await ensurePhotoIcon(this.map, pid, `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery-photos/${r.photo_path}`))) { m.set(r.train_number, pid); continue; }
-        ensureLocoIcon(this.map, id, r.sarana_class, r.livery_text);
-        m.set(r.train_number, id);
+        if (!r.photo_path) continue; // tanpa foto -> ikon kereta biasa
+        const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery-photos/${r.photo_path}`;
+        ph.set(r.train_number, { url, credit: r.photo_credit ?? null });
+        const pid = `photo-${r.photo_path}`;
+        if (await ensurePhotoIcon(this.map, pid, url)) m.set(r.train_number, pid);
       }
-      this.icons = m; this.saranaText = tx; this.iconVer++;
+      this.icons = m; this.saranaText = tx; this.saranaPhoto = ph; this.iconVer++;
     } catch { /* ikon standar tetap dipakai */ }
   }
 
@@ -383,7 +381,8 @@ export class SimController {
       ["Stasiun berikutnya", nx ? `${lab(nx)} · ${hm(nextT)}` : "—"],
       ["Sarana", this.saranaText.get(it.trip.trainNumber) ?? "Belum ada sensus (isi di kartu kereta)"],
     ];
-    const sig = `${it.key}|` + rows.map((r) => r[1]).join("|");
+    const sp = this.saranaPhoto.get(it.trip.trainNumber);
+    const sig = `${it.key}|${sp?.url ?? ""}|${sp?.credit ?? ""}|` + rows.map((r) => r[1]).join("|");
     if (body.dataset.sig === sig) return;
     body.dataset.sig = sig;
     body.replaceChildren();
@@ -398,6 +397,21 @@ export class SimController {
       d.append(b, document.createTextNode(v));
       body.append(d);
     }
+    if (sp) {
+      const fig = document.createElement("figure");
+      fig.style.cssText = "margin:6px 0 0 auto;width:112px;text-align:right";
+      const im = document.createElement("img");
+      im.src = sp.url; im.alt = "Foto sarana"; im.loading = "lazy";
+      im.style.cssText = "width:112px;height:72px;object-fit:cover;border-radius:6px;display:block";
+      const cap = document.createElement("figcaption");
+      cap.style.cssText = "font-size:10px;color:#777;margin-top:2px";
+      cap.textContent = sp.credit ? `Foto: ${sp.credit}` : "Foto: kontributor RailHub";
+      fig.append(im, cap); body.append(fig);
+    }
+    const lk = document.createElement("a");
+    lk.href = `/kereta/${encodeURIComponent(it.trip.trainNumber)}`; lk.textContent = "Jadwal lengkap & ikuti kereta →";
+    lk.style.cssText = "display:block;margin-top:6px;color:#1d4ed8;font-weight:600";
+    body.append(lk);
     const n = document.createElement("div");
     n.style.cssText = "margin-top:4px;font-size:11px;color:#777";
     n.textContent = "Posisi & kecepatan dihitung dari jadwal GAPEKA, bukan GPS.";
