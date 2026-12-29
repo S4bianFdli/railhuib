@@ -21,6 +21,7 @@ const tools: Item[] = [
   { href: "/admin/sarana", name: "Data lokomotif & livery", desc: "Daftar unit CC 201/203/204/206 dan livery-nya (ikon peta otomatis)." },
   { href: "/admin/klb", name: "KLB dari teks", desc: "Tempel pengumuman KLB → versi GAPEKA draft parsial." },
   { href: "/admin/otomasi", name: "Status otomasi", desc: "Tugas terjadwal 24 jam, pemeriksaan kesehatan, riwayat." },
+  { href: "/admin/pengguna", name: "Pengguna", desc: "Daftar pengguna, role, gelar, dan centang biru." },
   { href: "/admin/status-kereta", name: "Status KA harian", desc: "Catat KA/KLB terlambat, lebih awal, atau batal per tanggal." },
   { href: "/admin/whatsapp", name: "Data WhatsApp", desc: "Tempel teks saluran, ekstrak sensus lokomotif." },
   { href: "/admin/stations", name: "Editor stasiun", desc: "Ubah data stasiun." },
