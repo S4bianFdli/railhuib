@@ -31,6 +31,7 @@ export function TrainProgress({ trainNumber, trainName, stops, operatingDays, va
   const [now, setNow] = useState<number | null>(null);
   const [follow, setFollow] = useState(false);
   const [perm, setPerm] = useState<string>("default");
+  const [st, setSt] = useState<{ kind: string; minutes: number; note: string | null } | null>(null);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 15_000);
     const t0 = setTimeout(() => {
@@ -41,10 +42,22 @@ export function TrainProgress({ trainNumber, trainName, stops, operatingDays, va
     return () => { clearInterval(id); clearTimeout(t0); };
   }, [trainNumber]);
 
+  useEffect(() => {
+    let live = true;
+    fetch("/api/trip-status").then((r) => (r.ok ? r.json() : null)).then((j: { data: { train_number: string; service_date: string; kind: string; minutes: number; note: string | null }[] | null } | null) => {
+      if (!live || !j?.data) return;
+      const today = wib(Date.now()).date;
+      const m = j.data.find((x) => x.train_number === trainNumber && x.service_date === today);
+      setSt(m ? { kind: m.kind, minutes: m.minutes, note: m.note } : null);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [trainNumber]);
+
   const w = now === null ? null : wib(now);
   const runsToday = w ? (operatingDays & (1 << w.dow)) !== 0 && (!validFrom || w.date >= validFrom) && (!validUntil || w.date <= validUntil) : true;
-  const p = useMemo(() => (w ? progress(stops, w.s) : null), [w, stops]);
-  const label = !p ? "…" : !runsToday ? "Tidak beroperasi hari ini" : p.phase === "before" ? `Belum berangkat dari ${stops[0].name}` : p.phase === "done" ? `Sudah tiba di ${stops[stops.length - 1].name}` : p.phase === "at" ? `Berhenti di ${stops[p.idx].name}` : `Antara ${stops[p.idx].name} dan ${stops[p.idx + 1]?.name ?? "—"}`;
+  const shift = st && st.kind !== "cancelled" ? (st.kind === "delayed" ? st.minutes : -st.minutes) * 60 : 0;
+  const p = useMemo(() => (w ? progress(stops, w.s - shift) : null), [w, stops, shift]);
+  const label = st?.kind === "cancelled" ? "Dibatalkan hari ini" : !p ? "…" : !runsToday ? "Tidak beroperasi hari ini" : p.phase === "before" ? `Belum berangkat dari ${stops[0].name}` : p.phase === "done" ? `Sudah tiba di ${stops[stops.length - 1].name}` : p.phase === "at" ? `Berhenti di ${stops[p.idx].name}` : `Antara ${stops[p.idx].name} dan ${stops[p.idx + 1]?.name ?? "—"}`;
 
   // Notifikasi lokal selama halaman terbuka: berubah status/posisi → pemberitahuan peramban.
   useEffect(() => {
@@ -76,6 +89,7 @@ export function TrainProgress({ trainNumber, trainName, stops, operatingDays, va
         <div>
           <p className="eyebrow">Status (dari jadwal)</p>
           <p className="text-base font-medium" aria-live="polite">{label}</p>
+          {st && st.kind !== "cancelled" && <p className="text-xs text-amber-300">{st.kind === "delayed" ? `Terlambat ${st.minutes} menit` : `Lebih awal ${st.minutes} menit`}{st.note ? ` — ${st.note}` : ""}; jam di daftar masih jadwal asli.</p>}
         </div>
         <button type="button" onClick={toggle} className={follow ? "btn-signal" : "btn-ghost"}>{follow ? "Berhenti mengikuti" : "Ikuti kereta ini"}</button>
       </div>

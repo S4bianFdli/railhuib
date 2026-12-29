@@ -108,6 +108,7 @@ export class SimController {
   private detail: SimStatus["selectedDetail"] = null;
   private icons = new Map<string, string>();
   private saranaText = new Map<string, string>();
+  private tripStatus = new Map<string, { kind: string; minutes: number; note: string | null; date: string }>();
   private saranaPhoto = new Map<string, { url: string; credit: string | null }>();
   private iconVer = 0;
   private onSarana = () => { void this.loadSarana(); };
@@ -130,6 +131,28 @@ export class SimController {
       }
       this.icons = m; this.saranaText = tx; this.saranaPhoto = ph; this.iconVer++;
     } catch { /* ikon standar tetap dipakai */ }
+  }
+
+  /** Status harian (terlambat/lebih awal/batal) dari Admin; digabung ke jadwal tanpa mengubah GAPEKA. */
+  async loadTripStatus() {
+    try {
+      const res = await fetch("/api/trip-status");
+      if (!res.ok) return;
+      const { data } = (await res.json()) as { data: { train_number: string; service_date: string; kind: string; minutes: number; note: string | null }[] | null };
+      const m = new Map<string, { kind: string; minutes: number; note: string | null; date: string }>();
+      for (const r of data ?? []) m.set(`${r.train_number}|${r.service_date}`, { kind: r.kind, minutes: r.minutes, note: r.note, date: r.service_date });
+      this.tripStatus = m; this.iconVer++;
+    } catch { /* jadwal tetap dipakai */ }
+  }
+  private statusOf(it: Item) {
+    const date = wibParts(it.dayStartMs + 1000).date;
+    return this.tripStatus.get(`${it.trip.trainNumber}|${date}`) ?? null;
+  }
+  private shiftS(it: Item): number {
+    const st = this.statusOf(it);
+    if (!st) return 0;
+    if (st.kind === "cancelled") return 1e9;
+    return st.kind === "delayed" ? st.minutes * 60 : -st.minutes * 60;
   }
 
   constructor(private map: maplibregl.Map, private onStatus: (s: SimStatus) => void) {}
@@ -205,8 +228,8 @@ export class SimController {
     this.activeTimer = setInterval(() => { if (!this.hidden) void this.loadActive(); }, ACTIVE_RECHECK_MS);
     void this.loadActive();
     window.addEventListener("sarana-changed", this.onSarana);
-    void this.loadSarana();
-    this.sarTimer = setInterval(() => { if (!this.hidden) void this.loadSarana(); }, 90_000);
+    void this.loadSarana(); void this.loadTripStatus();
+    this.sarTimer = setInterval(() => { if (!this.hidden) { void this.loadSarana(); void this.loadTripStatus(); } }, 60_000);
     this.tick();
   }
 
@@ -361,7 +384,8 @@ export class SimController {
     const nextI = info.next;
     const nx = nextI !== null ? S[nextI] : null;
     const nextT = nx ? (nx.arr ?? nx.dep) : null;
-    const t = (simMs - it.dayStartMs) / 1000;
+    const sh0 = this.shiftS(it);
+    const t = (simMs - it.dayStartMs) / 1000 - (sh0 >= 1e9 ? 0 : sh0);
     this.detail = { speedKmh: info.status === "at_station" ? 0 : speed, nextName: nx ? stationLabel(nx.station, nx.name) : null, nextEtaS: nextT !== null ? nextT : null };
     void t;
     if (!pos) return;
@@ -381,6 +405,8 @@ export class SimController {
       ["Stasiun berikutnya", nx ? `${lab(nx)} · ${hm(nextT)}` : "—"],
       ["Sarana", this.saranaText.get(it.trip.trainNumber) ?? "Belum ada sensus (isi di kartu kereta)"],
     ];
+    const stt = this.statusOf(it);
+    if (stt) rows.unshift(["Status", `${stt.kind === "cancelled" ? "Dibatalkan" : stt.kind === "delayed" ? `Terlambat ${stt.minutes} menit` : `Lebih awal ${stt.minutes} menit`}${stt.note ? ` (${stt.note})` : ""} — jam stasiun tertera masih menurut jadwal asli`]);
     const sp = this.saranaPhoto.get(it.trip.trainNumber);
     const sig = `${it.key}|${sp?.url ?? ""}|${sp?.credit ?? ""}|` + rows.map((r) => r[1]).join("|");
     if (body.dataset.sig === sig) return;
@@ -438,10 +464,11 @@ export class SimController {
 
     // klasifikasi: hanya dihitung ulang bila perlu (KA yang belum berangkat / sudah selesai tak dihitung tiap tik)
     for (const it of this.items.values()) {
-      const t = (simMs - it.dayStartMs) / 1000;
+      const sh = this.shiftS(it);
+      const t = sh >= 1e9 ? 1e9 : (simMs - it.dayStartMs) / 1000 - sh;
       const prev = it.info.status;
       if (avail.ok && prev === "scheduled" && t < it.startS) { counts.scheduled++; continue; }
-      if (avail.ok && prev === "completed" && t > it.endS) { counts.completed++; continue; }
+      if (avail.ok && prev === "completed" && t > it.endS && sh < 1e9) { counts.completed++; continue; }
       it.info = classifyTrain(it.trip.stops, t, this.geoms, avail);
       counts[it.info.status]++;
     }
