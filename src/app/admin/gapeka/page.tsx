@@ -11,7 +11,7 @@ export default function GapekaAdminPage() {
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Dataset GAPEKA</h1>
         <p className="text-sm text-zinc-500">
-          Unggah dokumen <code>railhub-gapeka/1</code> (maks 4 MB). Hasilnya selalu versi <em>draft</em> yang divalidasi; hanya versi bebas galat yang dapat
+          Unggah dokumen <code>railhub-gapeka/1</code> (maks 30 MB; dikirim bertahap otomatis). Hasilnya selalu versi <em>draft</em> yang divalidasi; hanya versi bebas galat yang dapat
           diaktifkan, dan aktivasi menukar seluruh dataset sekaligus. Ini data jadwal, bukan posisi GPS.
         </p>
       </header>

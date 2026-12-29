@@ -1,26 +1,78 @@
 @import "tailwindcss";
 
+/* RailHub — "Lampu Sinyal": gelap pekat seperti ruang kendali, aksen kuning sinyal & sian aspek, panel kaca. */
+@custom-variant dark (&:where(html, html *)); /* tampilan gelap selalu aktif */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --background: #060a12;
+  --foreground: #e8edf5;
+  --ink-2: #0c1322;
+  --signal: #fbbf24;      /* aspek kuning */
+  --aspect: #22d3ee;      /* aspek sian */
+  --go: #34d399;
+  --stop: #fb7185;
+  --glass: rgba(18, 27, 46, 0.55);
+  --glass-strong: rgba(14, 21, 38, 0.78);
+  --glass-line: rgba(160, 190, 255, 0.16);
+  --muted: #94a3b8;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-signal: var(--signal);
+  --color-aspect: var(--aspect);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html { background: var(--background); }
 body {
-  background: var(--background);
+  min-height: 100vh;
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+  background:
+    radial-gradient(900px 500px at 8% -10%, rgba(34, 211, 238, 0.14), transparent 60%),
+    radial-gradient(800px 480px at 100% 0%, rgba(251, 191, 36, 0.10), transparent 55%),
+    repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.035) 0 1px, transparent 1px 64px),
+    var(--background);
+  background-attachment: fixed;
 }
+::selection { background: rgba(251, 191, 36, 0.35); }
+
+/* Komponen kaca */
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 1rem;
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.glass-strong { background: var(--glass-strong); }
+.glass-hover { transition: transform .18s ease, border-color .18s ease, background .18s ease; }
+.glass-hover:hover { transform: translateY(-2px); border-color: rgba(251, 191, 36, 0.55); background: rgba(24, 36, 62, 0.7); }
+.btn-signal {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  background: linear-gradient(180deg, #fcd34d, #f59e0b); color: #1a1203; font-weight: 600;
+  border-radius: .75rem; padding: .55rem 1rem; box-shadow: 0 6px 20px rgba(245, 158, 11, .25);
+}
+.btn-signal:disabled { opacity: .5; }
+.btn-ghost { border: 1px solid var(--glass-line); border-radius: .75rem; padding: .5rem .9rem; background: rgba(255,255,255,.03); }
+.btn-ghost:hover { border-color: rgba(34, 211, 238, .6); }
+.eyebrow { font-size: .72rem; letter-spacing: .18em; text-transform: uppercase; color: var(--aspect); }
+.input-glass {
+  background: rgba(6, 10, 18, 0.6); border: 1px solid var(--glass-line); border-radius: .75rem; padding: .55rem .8rem; color: inherit; width: 100%;
+}
+.input-glass:focus { outline: 2px solid rgba(34, 211, 238, .55); outline-offset: 1px; }
+:focus-visible { outline: 2px solid var(--aspect); outline-offset: 2px; }
+
+/* Halaman lama yang memakai kelas terang: ikut menjadi kaca gelap */
+.bg-white, .bg-zinc-50 { background-color: rgba(18, 27, 46, 0.55) !important; }
+.bg-zinc-100 { background-color: rgba(148, 163, 184, 0.14) !important; }
+.text-zinc-500, .text-zinc-600 { color: var(--muted) !important; }
+.border-zinc-200, .border-zinc-300 { border-color: var(--glass-line) !important; }
+input, select, textarea { color-scheme: dark; }
+
+@media (prefers-reduced-motion: reduce) { .glass-hover { transition: none; } }

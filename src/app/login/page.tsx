@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { Logo } from "@/components/logo";
 
 type Mode = "signin" | "signup";
 
@@ -40,33 +42,34 @@ export default function LoginPage() {
       return;
     }
 
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { emailRedirectTo: `${window.location.origin}/login` },
-    });
-    setBusy(false);
-    if (error) {
-      setError(error.message.includes("Password") ? "Kata sandi terlalu lemah (minimal 8 karakter)." : "Pendaftaran gagal. Coba lagi.");
+    // Daftar tanpa konfirmasi email: server membuat akun terkonfirmasi, lalu langsung masuk.
+    const res = await fetch("/api/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
+    if (!res.ok) {
+      setBusy(false);
+      setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Pendaftaran gagal. Coba lagi.");
       return;
     }
-    if (data.session) {
-      router.push("/");
-      router.refresh();
-    } else {
-      setNotice("Pendaftaran berhasil. Periksa email Anda untuk konfirmasi, lalu masuk.");
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    setBusy(false);
+    if (error) {
+      setNotice("Akun dibuat. Silakan masuk.");
       setMode("signin");
+      return;
     }
+    router.push("/");
+    router.refresh();
   }
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center gap-6 px-6 py-16">
+      <Link href="/" aria-label="Beranda"><Logo /></Link>
+      <div className="glass flex flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">
           {mode === "signin" ? "Masuk ke RailHub" : "Daftar akun RailHub"}
         </h1>
         <p className="text-sm text-zinc-500">
-          Akun baru otomatis berperan sebagai User. Peran lain hanya dapat diubah oleh Admin.
+          Daftar tanpa konfirmasi email. Akun baru otomatis berperan sebagai User. Peran lain hanya dapat diubah oleh Admin.
         </p>
       </header>
 
@@ -79,7 +82,7 @@ export default function LoginPage() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+            className="input-glass"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
@@ -91,7 +94,7 @@ export default function LoginPage() {
             autoComplete={mode === "signin" ? "current-password" : "new-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+            className="input-glass"
           />
         </label>
 
@@ -109,7 +112,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={busy}
-          className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+          className="btn-signal"
         >
           {busy ? "Memproses…" : mode === "signin" ? "Masuk" : "Daftar"}
         </button>
@@ -126,6 +129,7 @@ export default function LoginPage() {
       >
         {mode === "signin" ? "Belum punya akun? Daftar" : "Sudah punya akun? Masuk"}
       </button>
+      </div>
     </main>
   );
 }
