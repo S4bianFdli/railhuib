@@ -34,7 +34,6 @@ function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number) {
 const SHORTCUTS: { label: string; href?: string; note?: string }[] = [
   { label: "Stasiun dekat" },
   { label: "Lokomotif", href: "/database" },
-  { label: "CCTV", note: "Segera" },
   { label: "Galeri", note: "Segera" },
 ];
 
