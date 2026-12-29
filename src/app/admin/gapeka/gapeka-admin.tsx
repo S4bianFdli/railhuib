@@ -17,6 +17,9 @@ type UploadResult = {
   validation: unknown;
 };
 
+const MAX_UPLOAD = 30 * 1024 * 1024;
+const CHUNK_BYTES = 2.5 * 1024 * 1024;
+
 const STATUS_ID: Record<Version["status"], string> = { draft: "Draft", validated: "Tervalidasi", active: "AKTIF", archived: "Arsip" };
 
 async function call(url: string, init?: RequestInit) {
@@ -61,13 +64,43 @@ export function GapekaAdmin() {
 
   async function onFile(file: File | undefined) {
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) return setMsg({ ok: false, text: "Berkas lebih dari 4 MB; pecah per bagian." });
+    if (file.size > MAX_UPLOAD) return setMsg({ ok: false, text: "Berkas lebih dari 30 MB." });
     setUpload(null);
     await run("Versi draft dibuat dan divalidasi (belum aktif).", async () => {
-      let json: unknown;
-      try { json = JSON.parse(await file.text()); } catch { throw new Error("Berkas bukan JSON yang valid."); }
-      const r = (await call("/api/admin/gapeka/versions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(json) })) as UploadResult;
-      setUpload(r);
+      type Doc = { trips?: { stops?: { station: string }[] }[]; stationNames?: Record<string, string> } & Record<string, unknown>;
+      let doc: Doc;
+      try { doc = JSON.parse(await file.text()) as Doc; } catch { throw new Error("Berkas bukan JSON yang valid."); }
+      const trips = Array.isArray(doc.trips) ? doc.trips : null;
+      if (!trips) throw new Error("Dokumen tidak memuat daftar perjalanan (trips).");
+      const names = doc.stationNames ?? {};
+      // Permintaan pertama: membuat versi draft tanpa perjalanan. Perjalanan dikirim bertahap (<~3 MB per permintaan).
+      const r = (await call("/api/admin/gapeka/versions?chunked=1", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...doc, trips: [] }),
+      })) as UploadResult & { version: { id: string } };
+      let imported = 0, total = 0;
+      const unresolved = new Set<string>(), mismatch = new Set<string>();
+      let batch: typeof trips = [], size = 0;
+      const flush = async () => {
+        if (!batch.length) return;
+        const used: Record<string, string> = {};
+        for (const t of batch) for (const st of t.stops ?? []) if (names[st.station]) used[st.station] = names[st.station];
+        const res = (await call(`/api/admin/gapeka/versions/${r.version.id}/trips`, {
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ stationNames: used, trips: batch }),
+        })) as { imported: number; rejected: { total: number; unresolvedStations: string[]; nameMismatch: string[] } };
+        imported += res.imported; total += res.rejected.total;
+        res.rejected.unresolvedStations.forEach((x) => unresolved.add(x));
+        res.rejected.nameMismatch.forEach((x) => mismatch.add(x));
+        batch = []; size = 0;
+        setMsg({ ok: true, text: `Mengunggah… ${imported + total} / ${trips.length} perjalanan` });
+      };
+      for (const t of trips) {
+        const n = JSON.stringify(t).length;
+        if (size + n > CHUNK_BYTES || batch.length >= 1500) await flush();
+        batch.push(t); size += n;
+      }
+      await flush();
+      const validation = await call(`/api/admin/gapeka/versions/${r.version.id}/validate`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      setUpload({ version: r.version, imported, copiedFromActive: r.copiedFromActive, rejected: { total, unresolvedStations: [...unresolved].sort(), nameMismatch: [...mismatch].sort() }, validation });
     });
   }
 
@@ -87,7 +120,7 @@ export function GapekaAdmin() {
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-2">
-        <label className="text-sm font-medium" htmlFor="gfile">Unggah dokumen GAPEKA (.json)</label>
+        <label className="text-sm font-medium" htmlFor="gfile">Unggah dokumen GAPEKA (.json, maks. 30 MB)</label>
         <input id="gfile" type="file" accept="application/json,.json" disabled={busy} onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} className="text-sm" />
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" disabled={busy} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700"

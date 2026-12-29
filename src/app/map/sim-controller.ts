@@ -1,6 +1,8 @@
 import * as maplibregl from "maplibre-gl";
 import { pointAlong, pathLength, type LngLat } from "@/lib/sim/route";
 import { stationLabel } from "@/lib/sim/label";
+import { iconKey } from "@/lib/sarana";
+import { ensureLocoIcon } from "./icons";
 import { composePath, decodeRunning, shouldUseLite, type Geoms, type RunningV2 } from "@/lib/sim/legs";
 import { SimClock, wibParts, fromWib, dayStartMs } from "@/lib/sim/clock";
 import { classifyTrain, datasetAvailability, type Availability, type Status } from "@/lib/sim/state";
@@ -105,6 +107,29 @@ export class SimController {
   private popup: maplibregl.Popup | null = null;
   private popupBody: HTMLElement | null = null;
   private detail: SimStatus["selectedDetail"] = null;
+  private icons = new Map<string, string>();
+  private saranaText = new Map<string, string>();
+  private iconVer = 0;
+  private onSarana = () => { void this.loadSarana(); };
+  private sarTimer: ReturnType<typeof setInterval> | null = null;
+
+  /** Ikon lokomotif per nomor KA dari penampakan komunitas (seri + livery bila ada). */
+  async loadSarana() {
+    try {
+      const res = await fetch("/api/sightings/summary");
+      if (!res.ok) return;
+      const { data } = (await res.json()) as { data: { train_number: string; sarana_kind: string; sarana_class: string | null; unit_number: string; livery_text: string | null }[] | null };
+      const m = new Map<string, string>(), tx = new Map<string, string>();
+      for (const r of data ?? []) {
+        tx.set(r.train_number, `${r.unit_number}${r.livery_text ? ` · livery ${r.livery_text}` : ""} (penilaian komunitas)`);
+        if (r.sarana_kind !== "locomotive" || !r.sarana_class) continue;
+        const id = iconKey(r.sarana_class, r.livery_text);
+        ensureLocoIcon(this.map, id, r.sarana_class, r.livery_text);
+        m.set(r.train_number, id);
+      }
+      this.icons = m; this.saranaText = tx; this.iconVer++;
+    } catch { /* ikon standar tetap dipakai */ }
+  }
 
   constructor(private map: maplibregl.Map, private onStatus: (s: SimStatus) => void) {}
 
@@ -165,7 +190,7 @@ export class SimController {
     this.map.addLayer({
       id: "sim-trains-dot", type: "symbol", source: "sim-trains",
       layout: {
-        "icon-image": ["case", ["==", ["get", "sel"], 1], "icon-train-sel", "icon-train"],
+        "icon-image": ["case", ["==", ["get", "sel"], 1], "icon-train-sel", ["!=", ["get", "ico"], ""], ["get", "ico"], "icon-train"],
         "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 0.85, 16, 1.1],
         "icon-allow-overlap": true, "icon-ignore-placement": true,
       },
@@ -178,6 +203,9 @@ export class SimController {
     document.addEventListener("visibilitychange", this.onVisibility);
     this.activeTimer = setInterval(() => { if (!this.hidden) void this.loadActive(); }, ACTIVE_RECHECK_MS);
     void this.loadActive();
+    window.addEventListener("sarana-changed", this.onSarana);
+    void this.loadSarana();
+    this.sarTimer = setInterval(() => { if (!this.hidden) void this.loadSarana(); }, 90_000);
     this.tick();
   }
 
@@ -185,6 +213,8 @@ export class SimController {
     this.abort.abort();
     if (this.tickTimer) clearInterval(this.tickTimer);
     if (this.activeTimer) clearInterval(this.activeTimer);
+    if (this.sarTimer) clearInterval(this.sarTimer);
+    window.removeEventListener("sarana-changed", this.onSarana);
     this.map.off("moveend", this.onMove);
     this.map.off("click", "sim-trains-dot", this.onDotClick);
     this.map.off("mouseenter", "sim-trains-dot", this.onDotEnter);
@@ -348,7 +378,7 @@ export class SimController {
       ["Rute", `${lab(S[info.origin])} – ${lab(S[info.destination])}`],
       ["Kecepatan", info.status === "at_station" ? "0 km/jam (berhenti di stasiun)" : this.detail.speedKmh !== null ? `± ${this.detail.speedKmh} km/jam (perkiraan dari jadwal)` : "—"],
       ["Stasiun berikutnya", nx ? `${lab(nx)} · ${hm(nextT)}` : "—"],
-      ["Lokomotif", "Data belum tersedia (GAPEKA tidak memuat penugasan lokomotif)"],
+      ["Sarana", this.saranaText.get(it.trip.trainNumber) ?? "Belum ada sensus (isi di kartu kereta)"],
     ];
     const sig = `${it.key}|` + rows.map((r) => r[1]).join("|");
     if (body.dataset.sig === sig) return;
@@ -405,8 +435,8 @@ export class SimController {
         if (!pos || (!force && (!view.contains(pos) || shown >= cfg.maxMarkers))) return;
         shown++;
         const isSel = it.key === this.selected;
-        feats.push({ type: "Feature", properties: { k: it.key, sel: isSel ? 1 : 0 }, geometry: { type: "Point", coordinates: pos } });
-        sig += `${it.key}|${pos[0].toFixed(5)}|${pos[1].toFixed(5)}|${isSel ? 1 : 0};`;
+        feats.push({ type: "Feature", properties: { k: it.key, sel: isSel ? 1 : 0, ico: this.icons.get(it.trip.trainNumber) ?? "" }, geometry: { type: "Point", coordinates: pos } });
+        sig += `${it.key}|${pos[0].toFixed(5)}|${pos[1].toFixed(5)}|${isSel ? 1 : 0}|${this.iconVer};`;
         if (!isSel && labeled >= cfg.labelMax) return; // titik GPU saja; tanpa penanda DOM
         labeled++; seen.add(it.key);
         const text = `KA ${it.trip.trainNumber}${it.trip.trainName ? ` ${it.trip.trainName}` : ""}`;

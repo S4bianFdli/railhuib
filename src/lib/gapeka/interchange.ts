@@ -59,6 +59,8 @@ const tripSchema = z
   })
   .strict();
 
+export const MAX_TRIPS_PER_REQUEST = 5000;
+
 export const interchangeSchema = z
   .object({
     format: z.literal("railhub-gapeka/1"),
@@ -77,7 +79,7 @@ export const interchangeSchema = z
       .min(1),
     /** nama stasiun menurut sumber, kunci = rujukan "code:XXX"; dipakai memeriksa kecocokan dengan database */
     stationNames: z.record(z.string().regex(STATION_REF_RE), text(120)).optional(),
-    trips: z.array(tripSchema).max(5000),
+    trips: z.array(tripSchema).max(MAX_TRIPS_PER_REQUEST),
   })
   .strict();
 
@@ -108,3 +110,11 @@ export function tripToRpc(t: InterchangeTrip, stationIds: Map<string, string>) {
     },
   };
 }
+
+/** Potongan perjalanan untuk unggah bertahap (dipakai /versions/[id]/trips). */
+export const tripChunkSchema = z
+  .object({
+    stationNames: z.record(z.string().regex(STATION_REF_RE), text(120)).optional(),
+    trips: z.array(tripSchema).min(1).max(MAX_TRIPS_PER_REQUEST),
+  })
+  .strict();

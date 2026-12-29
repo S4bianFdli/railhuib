@@ -6,6 +6,7 @@ import { fmtHms } from "@/lib/sim/clock";
 import { STATUS_LABEL, type Status } from "@/lib/sim/state";
 import type { TrainItem } from "@/lib/sim/filter";
 import { stationLabel } from "@/lib/sim/label";
+import SensusPanel from "./sensus-panel";
 
 const LIST_CAP = 50;
 const STATUS_ORDER: Status[] = ["in_transit", "at_station", "scheduled", "completed", "unresolved_route", "data_unavailable"];
@@ -138,9 +139,8 @@ function Detail({ item, extra, onClose, onFocus }: { item: TrainItem; extra: Sim
         <dt className="text-zinc-500">Stasiun berikutnya</dt><dd>{at(info.next)}</dd>
         <dt className="text-zinc-500">Kecepatan</dt>
         <dd>{info.status === "at_station" ? "0 km/jam (berhenti)" : extra?.speedKmh != null ? `± ${extra.speedKmh} km/jam (perkiraan dari jadwal)` : "—"}</dd>
-        <dt className="text-zinc-500">Lokomotif</dt>
-        <dd>Data belum tersedia — GAPEKA tidak memuat penugasan lokomotif. <a className="underline" href="/database">Database lokomotif</a></dd>
       </dl>
+      <SensusPanel key={trip.trainNumber} trainNumber={trip.trainNumber} trainName={trip.trainName ?? null} />
       <button type="button" onClick={onFocus} className="mt-2 rounded border border-zinc-600 px-2 py-0.5">Pusatkan peta</button>
       <p className="mt-2 text-zinc-500">Rute (garis merah di peta) hanya ruas yang tervalidasi; ruas lain tidak ditebak. Sumber: GAPEKA aktif. Posisi dihitung dari jadwal secara waktu nyata, bukan GPS.</p>
     </section>
