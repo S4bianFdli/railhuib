@@ -62,17 +62,21 @@ export function GapekaAdmin() {
     try { setDetail((await call(`/api/admin/gapeka/versions/${v.id}`)) as Detail); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
   }
 
-  async function onFile(file: File | undefined) {
+  async function onFile(file: File | undefined, auto = false) {
     if (!file) return;
     if (file.size > MAX_UPLOAD) return setMsg({ ok: false, text: "Berkas lebih dari 30 MB." });
     setUpload(null);
-    await run("Versi draft dibuat dan divalidasi (belum aktif).", async () => {
+    await run(auto ? "Selesai: data dimuat, divalidasi, dan diaktifkan." : "Versi draft dibuat dan divalidasi (belum aktif).", async () => {
       type Doc = { trips?: { stops?: { station: string }[] }[]; stationNames?: Record<string, string> } & Record<string, unknown>;
       let doc: Doc;
       try { doc = JSON.parse(await file.text()) as Doc; } catch { throw new Error("Berkas bukan JSON yang valid."); }
       const trips = Array.isArray(doc.trips) ? doc.trips : null;
       if (!trips) throw new Error("Dokumen tidak memuat daftar perjalanan (trips).");
       const names = doc.stationNames ?? {};
+      if (auto) {
+        if (!confirm("Muat ulang data ini, validasi, dan AKTIFKAN jika bebas galat? Draft lama dengan nama yang sama akan dihapus; dataset aktif saat ini diarsipkan.")) throw new Error("Dibatalkan.");
+        for (const old of versions.filter((x) => x.status === "draft" && x.name === (doc as { version?: { name?: string } }).version?.name)) await call(`/api/admin/gapeka/versions/${old.id}`, { method: "DELETE" });
+      }
       // Permintaan pertama: membuat versi draft tanpa perjalanan. Perjalanan dikirim bertahap (<~3 MB per permintaan).
       const r = (await call("/api/admin/gapeka/versions?chunked=1", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...doc, trips: [] }),
@@ -100,6 +104,11 @@ export function GapekaAdmin() {
       }
       await flush();
       const validation = await call(`/api/admin/gapeka/versions/${r.version.id}/validate`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      if (auto) {
+        const val = validation as { errors?: number; warnings?: number };
+        if ((val.errors ?? 0) > 0) { await open(r.version as unknown as Version); throw new Error(`Validasi menemukan ${val.errors} galat; tidak diaktifkan (data aktif lama tidak berubah). Klik Detail pada versi baru untuk melihat daftarnya.`); }
+        await call(`/api/admin/gapeka/versions/${r.version.id}/activate`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      }
       setUpload({ version: r.version, imported, copiedFromActive: r.copiedFromActive, rejected: { total, unresolvedStations: [...unresolved].sort(), nameMismatch: [...mismatch].sort() }, validation });
     });
   }
@@ -129,13 +138,14 @@ export function GapekaAdmin() {
         <div className="flex flex-wrap items-center gap-2">
           {[
             { file: "gapeka-jawa-2026.json", label: "Muat data bawaan (GAPEKA Jawa 2026, 2.089 perjalanan)" },
-            { file: "gapeka-sumatra-2026.json", label: "Muat GAPEKA Sumatra 2026 (417 perjalanan, parsial)" },
+            { file: "gapeka-sumatra-2026.json", label: "Muat GAPEKA Sumatra 2026 (399 perjalanan, parsial)" },
+            { file: "gapeka-sumatra-2026.json", label: "Muat Sumatra + validasi + AKTIFKAN (otomatis)", auto: true },
           ].map((b) => (
-            <button key={b.file} type="button" disabled={busy} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700"
+            <button key={b.label} type="button" disabled={busy} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700"
               onClick={async () => {
                 const res = await fetch(`/data/${b.file}`);
                 if (!res.ok) return setMsg({ ok: false, text: `Data bawaan tidak ditemukan (HTTP ${res.status}).` });
-                await onFile(new File([await res.blob()], b.file, { type: "application/json" }));
+                await onFile(new File([await res.blob()], b.file, { type: "application/json" }), "auto" in b && b.auto === true);
               }}>{b.label}</button>
           ))}
           <span className="text-xs text-zinc-500">Membuat versi draft lalu memvalidasi; tidak mengaktifkan.</span>
