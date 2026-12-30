@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { SaranaPhotos } from "./sarana-photos";
 
 type Row = Record<string, unknown> & { id: string; public_id: string; verification_status?: string };
 type Tab = { key: string; label: string; path: string; title: (r: Row) => string; sub: (r: Row) => string; filters?: { param: string; label: string; options: [string, string][] }[] };
 
 const TABS: Tab[] = [
+  { key: "photos", label: "Sarana (foto)", path: "", title: () => "", sub: () => "" },
   {
     key: "loco", label: "Lokomotif", path: "/api/locomotives",
     title: (r) => String(r.loco_number),
@@ -77,6 +79,7 @@ export function DatabaseBrowser() {
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
+    if (tab.key === "photos") return;
     const ctrl = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
@@ -116,6 +119,7 @@ export function DatabaseBrowser() {
           </button>
         ))}
       </div>
+      {tab.key === "photos" ? <SaranaPhotos /> : <>
       <div className="flex flex-wrap gap-2">
         <input className={`${field} min-w-60 flex-1`} placeholder={`Cari ${tab.label.toLowerCase()}…`} value={q} onChange={(e) => { setQ(e.target.value); setOffset(0); }} />
         {tab.filters?.map((f) => (
@@ -147,6 +151,7 @@ export function DatabaseBrowser() {
         <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="underline disabled:opacity-40">Sebelumnya</button>
         <button type="button" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} className="underline disabled:opacity-40">Berikutnya</button>
       </div>
+      </>}
     </div>
   );
 }

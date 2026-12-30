@@ -34,6 +34,7 @@ export type TrainInfo = {
   current: number | null; // bila at_station
   from: number | null; to: number | null; fraction: number | null; // bila in_transit / between
   origin: number; destination: number;
+  stationOnly: boolean; // berhenti di stasiun; jalur rel ruas sekitarnya belum tersedia (posisi hanya di stasiun)
   geometryPending: boolean; // geometri ruas belum dimuat (status tetap berlaku)
 };
 
@@ -51,7 +52,7 @@ export function classifyTrain(stops: SimStop[], t: number, geoms: Geoms, avail: 
   const origin = 0, destination = stops.length - 1;
   const base: TrainInfo = {
     status: "data_unavailable", code: null, reason: null, prev: null, next: null, current: null,
-    from: null, to: null, fraction: null, origin, destination, geometryPending: false,
+    from: null, to: null, fraction: null, origin, destination, geometryPending: false, stationOnly: false,
   };
   const fail = (status: Status, code: ReasonCode, extra: Partial<TrainInfo> = {}): TrainInfo =>
     ({ ...base, ...extra, status, code, reason: REASON_TEXT[code] });
@@ -84,7 +85,8 @@ export function classifyTrain(stops: SimStop[], t: number, geoms: Geoms, avail: 
     const adj = [prev !== null ? legOk(prev) : "bad-m", next !== null ? legOk(i) : "bad-m"];
     if (adj.includes("ok")) return { ...base, ...ctx, status: "at_station" };
     if (adj.includes("pending")) return { ...base, ...ctx, status: "at_station", geometryPending: true };
-    return fail("unresolved_route", adj.includes("bad-geom") ? "GEOMETRY_UNUSABLE" : "ROUTE_NOT_VALIDATED", ctx);
+    // Jalur rel ruas sekitar belum ada: posisi pasti hanya di koordinat stasiun (tanpa garis lurus rekaan).
+    return { ...base, ...ctx, status: "at_station", stationOnly: true };
   }
 
   // between

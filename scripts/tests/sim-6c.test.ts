@@ -49,7 +49,7 @@ ok("dalam perjalanan: prev/next & fraksi", r.status === "in_transit" && r.prev =
 r = classifyTrain(stops, 230, line);
 ok("berhenti di stasiun (dwell): at_station B, prev A, next C", r.status === "at_station" && r.current === 1 && r.prev === 0 && r.next === 2);
 r = classifyTrain([stops[0], stops[1], { ...stops[2], m: null }, stops[3]], 450, line);
-ok("rute ruas C->D belum tervalidasi -> unresolved_route + alasan", r.status === "unresolved_route" && r.code === "ROUTE_NOT_VALIDATED" && !!r.reason);
+ok("rute ruas C->D belum tervalidasi -> unresolved_route (di antara stasiun) atau at_station stationOnly", (r.status === "unresolved_route" && r.code === "ROUTE_NOT_VALIDATED" && !!r.reason) || (r.status === "at_station" && r.stationOnly));
 r = classifyTrain(stops, 500, line);
 ok("tiba di stasiun akhir (waktu tiba) -> at_station tapi hanya ruas sebelumnya (m3) usable", r.status === "at_station" && r.current === 3 || r.status === "unresolved_route");
 r = classifyTrain(stops, 501, line);
@@ -61,6 +61,8 @@ r = classifyTrain([stop(1, "A", null, 100, "m1"), stop(2, "B", 200, null, null, 
 ok("stasiun tanpa koordinat -> unresolved STOP_NO_COORDS (tidak ada posisi pasti)", r.status === "unresolved_route" && r.code === "STOP_NO_COORDS");
 r = classifyTrain(stops, 150, new Map([["m1", null]]));
 ok("geometri tersimpan tak usable -> unresolved GEOMETRY_UNUSABLE", r.status === "unresolved_route" && r.code === "GEOMETRY_UNUSABLE");
+r = classifyTrain(stops, 230, new Map([["m1", null], ["m2", null]]));
+ok("berhenti di stasiun tanpa geometri ruas -> at_station stationOnly (digambar di koordinat stasiun)", r.status === "at_station" && r.stationOnly === true);
 r = classifyTrain(stops, 150, new Map());
 ok("geometri belum dimuat -> tetap in_transit, geometryPending", r.status === "in_transit" && r.geometryPending);
 r = classifyTrain(stops, 150, line, { ok: false, code: "OUTSIDE_DATASET" });

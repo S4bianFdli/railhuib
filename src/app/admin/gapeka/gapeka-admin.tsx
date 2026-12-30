@@ -104,14 +104,17 @@ export function GapekaAdmin() {
     });
   }
 
-  const act = (v: Version, kind: "validate" | "activate" | "delete") => {
-    if (kind === "activate" && !confirm(`Aktifkan ${v.public_id}? Dataset aktif saat ini akan diarsipkan dan semua pengguna langsung memakai versi ini.`)) return;
+  const act = (v: Version, kind: "validate" | "activate" | "delete" | "both") => {
+    if ((kind === "activate" || kind === "both") && !confirm(`Aktifkan ${v.public_id}? Dataset aktif saat ini akan diarsipkan dan semua pengguna langsung memakai versi ini.`)) return;
     if (kind === "delete" && !confirm(`Hapus draft ${v.public_id}? Tidak dapat dibatalkan.`)) return;
     void run(
-      kind === "validate" ? "Validasi ulang selesai." : kind === "activate" ? `${v.public_id} sekarang aktif.` : `${v.public_id} dihapus.`,
+      kind === "both" ? `${v.public_id} divalidasi dan sekarang aktif.` : kind === "validate" ? "Validasi ulang selesai." : kind === "activate" ? `${v.public_id} sekarang aktif.` : `${v.public_id} dihapus.`,
       async () => {
         if (kind === "delete") await call(`/api/admin/gapeka/versions/${v.id}`, { method: "DELETE" });
-        else await call(`/api/admin/gapeka/versions/${v.id}/${kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+        else if (kind === "both") {
+          await call(`/api/admin/gapeka/versions/${v.id}/validate`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+          await call(`/api/admin/gapeka/versions/${v.id}/activate`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+        } else await call(`/api/admin/gapeka/versions/${v.id}/${kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
         if (detail?.version.id === v.id) { if (kind === "delete") setDetail(null); else await open(v); }
       },
     );
@@ -165,6 +168,7 @@ export function GapekaAdmin() {
                 <span className="ml-auto flex gap-2">
                   <button type="button" disabled={busy} onClick={() => void open(v)} className="underline underline-offset-2">Detail</button>
                   {(v.status === "draft" || v.status === "validated") && <button type="button" disabled={busy} onClick={() => act(v, "validate")} className="underline underline-offset-2">Validasi</button>}
+                  {v.status === "draft" && <button type="button" disabled={busy} onClick={() => act(v, "both")} className="rounded bg-emerald-700 px-2 py-0.5 text-white">Validasi &amp; Aktifkan</button>}
                   {v.status !== "active" && v.status !== "draft" && <button type="button" disabled={busy} onClick={() => act(v, "activate")} className="underline underline-offset-2">{v.status === "archived" ? "Rollback ke ini" : "Aktifkan"}</button>}
                   {v.status === "draft" && <button type="button" disabled={busy} onClick={() => act(v, "delete")} className="text-red-700 underline underline-offset-2">Hapus</button>}
                 </span>
@@ -172,7 +176,7 @@ export function GapekaAdmin() {
             ))}
           </ul>
         )}
-        <p className="text-xs text-zinc-500">Draft harus divalidasi tanpa galat (jadi &quot;Tervalidasi&quot;) sebelum dapat diaktifkan.</p>
+        <p className="text-xs text-zinc-500">Unggah/muat data → klik &quot;Validasi &amp; Aktifkan&quot;. Bila validasi menemukan galat, aktivasi ditolak dan pesan galat ditampilkan; dataset aktif lama tetap berjalan.</p>
       </section>
 
       {detail && (

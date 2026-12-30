@@ -124,6 +124,7 @@ function Detail({ item, extra, onClose, onFocus }: { item: TrainItem; extra: Sim
       </div>
       <p className="mt-1"><span className={`rounded px-1.5 py-0.5 ${BADGE[info.status]}`}>{STATUS_LABEL[info.status]}</span></p>
       {info.reason && <p className="mt-1 text-amber-300">Alasan: {info.reason}</p>}
+      {info.stationOnly && <p className="mt-1 text-amber-300">Jalur rel ruas ini belum tersedia di database; posisi hanya ditampilkan saat kereta berhenti di stasiun.</p>}
       {info.geometryPending && <p className="mt-1 text-zinc-400">Geometri rute sedang dimuat…</p>}
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
         <dt className="text-zinc-500">Asal</dt><dd>{at(info.origin)}</dd>
