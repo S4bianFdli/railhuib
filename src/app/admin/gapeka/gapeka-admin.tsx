@@ -112,7 +112,8 @@ export function GapekaAdmin() {
       async () => {
         if (kind === "delete") await call(`/api/admin/gapeka/versions/${v.id}`, { method: "DELETE" });
         else if (kind === "both") {
-          await call(`/api/admin/gapeka/versions/${v.id}/validate`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+          const val = (await call(`/api/admin/gapeka/versions/${v.id}/validate`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })) as { errors?: number; warnings?: number };
+          if ((val.errors ?? 0) > 0) { await open(v); throw new Error(`Validasi menemukan ${val.errors} galat (${val.warnings ?? 0} peringatan); aktivasi dibatalkan, data aktif lama tidak berubah. Lihat daftar galat di bawah (Detail), perbaiki data, lalu muat ulang.`); }
           await call(`/api/admin/gapeka/versions/${v.id}/activate`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
         } else await call(`/api/admin/gapeka/versions/${v.id}/${kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
         if (detail?.version.id === v.id) { if (kind === "delete") setDetail(null); else await open(v); }
