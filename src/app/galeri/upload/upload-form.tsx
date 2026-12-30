@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { SARANA_KINDS, compressImage } from "@/lib/gallery";
 import { parseUnit } from "@/lib/sarana";
 
-export function UploadForm() {
+export function UploadForm({ trusted }: { trusted: boolean }) {
   const [sb] = useState(() => createClient() as unknown as SupabaseClient);
   const [kind, setKind] = useState("locomotive");
   const [unit, setUnit] = useState("");
@@ -54,10 +54,10 @@ export function UploadForm() {
       const ins = await sb.from("gallery_photos").insert({
         sarana_kind: kind, sarana_class: cls.trim(), unit_number: (p?.unit ?? unit.trim()) || null, depot: depot.trim() || null,
         livery_text: livery.trim() || null, caption: caption.trim() || null, photographer_name: photog.trim(),
-        storage_path: path, taken_on: takenOn || null, uploaded_by: u.user.id,
+        storage_path: path, taken_on: takenOn || null, uploaded_by: u.user.id, status: trusted ? "published" : "pending",
       });
-      if (ins.error) { await sb.storage.from("gallery-photos").remove([path]); throw new Error("Data foto ditolak."); }
-      setMsg({ ok: true, text: "Foto terbit di galeri." });
+      if (ins.error) { await sb.storage.from("gallery-photos").remove([path]); throw new Error(ins.error.message.includes("Batas unggah") ? ins.error.message : "Data foto ditolak."); }
+      setMsg({ ok: true, text: trusted ? "Foto terbit di galeri." : "Foto terkirim dan menunggu persetujuan admin sebelum tampil." });
       setFile(null); setUnit(""); setCaption("");
     } catch (er) { setMsg({ ok: false, text: (er as Error).message }); }
     setBusy(false);

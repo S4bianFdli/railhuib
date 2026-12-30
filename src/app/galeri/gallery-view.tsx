@@ -22,7 +22,7 @@ export function GalleryView() {
 
   useEffect(() => {
     let live = true;
-    fetch("/api/me").then(async (r) => { if (live && r.ok) { const m = (await r.json()) as { role: string }; setCanUpload(m.role === "admin" || m.role === "contributor"); } }).catch(() => {});
+    fetch("/api/me").then(async (r) => { if (live && r.ok) { const m = (await r.json()) as { role: string }; setCanUpload(true); } }).catch(() => {});
     return () => { live = false; };
   }, []);
 

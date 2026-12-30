@@ -21,8 +21,6 @@ export default function UploadPage() {
 async function Gate() {
   const s = await getSession();
   if (!s) redirect("/login");
-  if (s.role !== "admin" && s.role !== "contributor") {
-    return <p role="alert" className="glass px-4 py-3 text-sm text-amber-200">Unggah galeri hanya untuk Kontributor dan Admin. Hubungi Admin untuk menjadi kontributor.</p>;
-  }
-  return <UploadForm />;
+  const trusted = s.role === "admin" || s.role === "contributor";
+  return <UploadForm trusted={trusted} />;
 }
