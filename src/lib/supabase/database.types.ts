@@ -506,7 +506,7 @@ export type Database = {
       };
     };
     Enums: {
-      app_role: "user" | "contributor" | "admin";
+      app_role: "user" | "contributor" | "moderator" | "admin";
       geometry_status: GeometryStatus;
       verification_status: VerificationStatus;
     };
@@ -519,7 +519,7 @@ export type Database = {
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["user", "contributor", "admin"],
+      app_role: ["user", "contributor", "moderator", "admin"],
       geometry_status: ["complete", "incomplete", "unresolved"],
       verification_status: ["unverified", "community_assessed", "verified", "unresolved"],
     },

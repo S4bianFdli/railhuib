@@ -22,7 +22,8 @@ const tools: Item[] = [
   { href: "/admin/klb", name: "KLB dari teks", desc: "Tempel pengumuman KLB → versi GAPEKA draft parsial." },
   { href: "/admin/otomasi", name: "Status otomasi", desc: "Tugas terjadwal 24 jam, pemeriksaan kesehatan, riwayat." },
   { href: "/admin/komunitas", name: "Moderasi komunitas", desc: "Tinjau laporan konten komunitas; sembunyikan yang melanggar." },
-  { href: "/admin/pengguna", name: "Pengguna", desc: "Daftar pengguna, role, gelar, dan centang biru." },
+  { href: "/admin/pengguna", name: "Pengguna", desc: "Daftar pengguna, role (termasuk Moderator), gelar, centang biru, dan ban." },
+  { href: "/admin/pengaturan", name: "Pengaturan situs", desc: "Mode maintenance." },
   { href: "/admin/status-kereta", name: "Status KA harian", desc: "Catat KA/KLB terlambat, lebih awal, atau batal per tanggal." },
   { href: "/admin/whatsapp", name: "Data WhatsApp", desc: "Tempel teks saluran, ekstrak sensus lokomotif." },
   { href: "/admin/stations", name: "Editor stasiun", desc: "Ubah data stasiun." },
@@ -51,6 +52,10 @@ function List({ title, items }: { title: string; items: Item[] }) {
 async function Gate() {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.role === "moderator") {
+    const mod = tools.filter((t) => ["/admin/status-kereta", "/admin/galeri", "/admin/komunitas"].includes(t.href));
+    return <List title="Alat Moderator" items={mod} />;
+  }
   if (session.role !== "admin") {
     return <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-300">Halaman ini khusus Admin.</p>;
   }
@@ -68,7 +73,7 @@ export default function AdminHome() {
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-8 px-6 py-12">
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Panel Admin</h1>
-        <p className="text-sm text-zinc-500">Khusus Admin. Izin diperiksa ulang di server dan database pada setiap aksi.</p>
+        <p className="text-sm text-zinc-500">Khusus Admin dan Moderator. Izin diperiksa ulang di server dan database pada setiap aksi.</p>
       </header>
       <Suspense fallback={<p className="text-sm text-zinc-500">Memeriksa akses…</p>}>
         <Gate />

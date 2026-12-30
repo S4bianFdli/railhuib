@@ -35,7 +35,7 @@ export async function PATCH(
   const body = bodySchema.safeParse(json);
   if (!body.success) {
     return Response.json(
-      { error: "Role harus salah satu dari: user, contributor, admin." },
+      { error: "Role harus salah satu dari: user, contributor, moderator, admin." },
       { status: 400 },
     );
   }

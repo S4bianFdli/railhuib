@@ -16,12 +16,20 @@ export function GaleriAdmin() {
   const [bulk, setBulk] = useState("");
 
   const load = useCallback(async () => {
-    const a = await sb.from("gallery_photos").select("*").order("created_at", { ascending: false }).limit(60);
+    const a = await sb.from("gallery_photos").select("*").order("created_at", { ascending: false }).limit(120);
     const b = await sb.from("train_loco_rules").select("*").order("created_at", { ascending: false }).limit(300);
-    setPhotos((a.data ?? []) as Photo[]); setRules((b.data ?? []) as Rule[]);
+    setPhotos(((a.data ?? []) as Photo[]).sort((x, y) => Number(y.status === "pending") - Number(x.status === "pending"))); setRules((b.data ?? []) as Rule[]);
   }, [sb]);
   useEffect(() => { void load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect
 
+  async function removePhoto(p: Photo) {
+    if (!confirm("Hapus foto ini secara permanen (file dan data)? Tidak dapat dibatalkan.")) return;
+    const st = await sb.storage.from("gallery-photos").remove([p.storage_path]);
+    if (st.error) return setMsg({ ok: false, text: "Gagal menghapus file foto." });
+    const { error } = await sb.from("gallery_photos").delete().eq("id", p.id);
+    setMsg(error ? { ok: false, text: "File terhapus, tetapi data foto gagal dihapus." } : { ok: true, text: "Foto dihapus." });
+    void load();
+  }
   async function moderate(p: Photo, status: "published" | "hidden" | "rejected") {
     const { data: u } = await sb.auth.getUser();
     const { error } = await sb.from("gallery_photos").update({ status, moderated_by: u.user?.id, moderated_at: new Date().toISOString() }).eq("id", p.id);
@@ -85,6 +93,7 @@ export function GaleriAdmin() {
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Moderasi foto</h2>
+        <p className="text-xs text-zinc-500">Foto yang disetujui (Tampilkan) langsung dipakai di Galeri, database sarana, dan ikon peta.</p>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {photos.map((p) => (
             <li key={p.id} className="glass overflow-hidden text-xs">
@@ -92,11 +101,12 @@ export function GaleriAdmin() {
               <img src={photoUrl(p.storage_path)} alt={p.sarana_class} loading="lazy" className={`aspect-[4/3] w-full object-cover ${p.status !== "published" ? "opacity-40" : ""}`} />
               <div className="p-2">
                 <p className="font-semibold">{p.unit_number ?? p.sarana_class} · {KIND_LABEL[p.sarana_kind]}</p>
-                <p className="text-zinc-400">{p.photographer_name} · {p.status}</p>
+                <p className="text-zinc-400">{p.photographer_name} · {p.status === "pending" ? "MENUNGGU PERSETUJUAN" : p.status}</p>
                 <div className="mt-1 flex gap-2">
                   {p.status !== "published" && <button className="underline" onClick={() => void moderate(p, "published")}>Tampilkan</button>}
                   {p.status === "published" && <button className="underline" onClick={() => void moderate(p, "hidden")}>Sembunyikan</button>}
                   {p.status !== "rejected" && <button className="underline text-red-300" onClick={() => void moderate(p, "rejected")}>Tolak</button>}
+                  <button className="underline text-red-300" onClick={() => void removePhoto(p)}>Hapus</button>
                 </div>
               </div>
             </li>

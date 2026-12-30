@@ -10,5 +10,8 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_list_users" as never, { p_q: q || null, p_limit: 100 } as never);
   if (error) return gapekaDbError(error);
-  return Response.json({ data }, { headers: { "Cache-Control": "no-store" } });
+  const { data: ids } = await supabase.rpc("admin_banned_ids" as never);
+  const banned = new Set((ids as unknown as string[] | null) ?? []);
+  const rows = ((data as unknown as { id: string }[] | null) ?? []).map((u) => ({ ...u, banned: banned.has(u.id) }));
+  return Response.json({ data: rows }, { headers: { "Cache-Control": "no-store" } });
 }

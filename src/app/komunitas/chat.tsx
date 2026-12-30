@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { VerifiedBadge } from "@/components/verified-badge";
 
-type Msg = { id: string; author_name: string; author_title: string | null; author_verified: boolean; body: string; created_at: string; mine: boolean };
+type Msg = { id: string; author_name: string; author_title: string | null; author_verified: boolean; author_role: string | null; body: string; created_at: string; mine: boolean };
 const hm = (s: string) => new Date(s).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 
 export function DailyChat() {
@@ -17,7 +17,7 @@ export function DailyChat() {
   const box = useRef<HTMLUListElement>(null);
 
   const load = useCallback(async () => {
-    const { data } = await sb.rpc("chat_recent", { p_limit: 100 });
+    const { data } = await sb.rpc("chat_recent_v2", { p_limit: 100 });
     setMsgs((data as Msg[] | null) ?? []);
   }, [sb]);
 
@@ -50,7 +50,7 @@ export function DailyChat() {
         {msgs.length === 0 && <li className="m-auto text-zinc-500">Belum ada obrolan hari ini.</li>}
         {msgs.map((m) => (
           <li key={m.id} className={m.mine ? "self-end text-right" : ""}>
-            <span className="text-xs text-zinc-500">{m.author_name}<VerifiedBadge verified={m.author_verified} title={m.author_title} /> · {hm(m.created_at)}</span>
+            <span className="text-xs text-zinc-500">{m.author_name}<VerifiedBadge verified={m.author_verified} title={m.author_title} role={m.author_role} /> · {hm(m.created_at)}</span>
             <p className={`inline-block max-w-full break-words rounded-lg px-2.5 py-1 ${m.mine ? "bg-sky-800 text-white" : "bg-zinc-800 text-zinc-100"}`}>{m.body}</p>
           </li>
         ))}

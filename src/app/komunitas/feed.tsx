@@ -5,8 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { VerifiedBadge } from "@/components/verified-badge";
 
-type Post = { id: string; author_name: string; author_title: string | null; author_verified: boolean; body: string; train_number: string | null; created_at: string; likes: number; rails: number; comments: number; my_reaction: string | null; mine: boolean };
-type Cm = { id: string; author_name: string; author_title: string | null; author_verified: boolean; body: string; created_at: string; mine: boolean };
+type Post = { id: string; author_name: string; author_title: string | null; author_verified: boolean; author_role: string | null; body: string; train_number: string | null; created_at: string; likes: number; rails: number; comments: number; my_reaction: string | null; mine: boolean };
+type Cm = { id: string; author_name: string; author_title: string | null; author_verified: boolean; author_role: string | null; body: string; created_at: string; mine: boolean };
 const ago = (s: string) => { const m = Math.floor((Date.now() - Date.parse(s)) / 60000); return m < 1 ? "baru saja" : m < 60 ? `${m} mnt lalu` : m < 1440 ? `${Math.floor(m / 60)} jam lalu` : `${Math.floor(m / 1440)} hari lalu`; };
 
 export function Feed() {
@@ -19,7 +19,7 @@ export function Feed() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const { data } = await sb.rpc("community_feed", { p_limit: 30 });
+    const { data } = await sb.rpc("community_feed_v2", { p_limit: 30 });
     setPosts((data as Post[] | null) ?? []);
   }, [sb]);
   useEffect(() => {
@@ -70,7 +70,7 @@ export function Feed() {
         {posts.length === 0 && <li className="glass px-4 py-6 text-center text-sm text-zinc-400">Belum ada kiriman. Jadilah yang pertama.</li>}
         {posts.map((p) => (
           <li key={p.id} className="glass flex flex-col gap-2 p-4">
-            <div className="text-sm"><strong>{p.author_name}</strong> <VerifiedBadge verified={p.author_verified} title={p.author_title} /> <span className="text-xs text-zinc-500">· {ago(p.created_at)}</span></div>
+            <div className="text-sm"><strong>{p.author_name}</strong> <VerifiedBadge verified={p.author_verified} title={p.author_title} role={p.author_role} /> <span className="text-xs text-zinc-500">· {ago(p.created_at)}</span></div>
             <p className="whitespace-pre-wrap text-sm">{p.body}</p>
             {p.train_number && <Link href={`/kereta/${encodeURIComponent(p.train_number)}`} className="text-xs text-signal underline">KA {p.train_number}</Link>}
             <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -92,7 +92,7 @@ function Comments({ sb, postId, count, signedIn, onChange, onReport }: { sb: Sup
   const [list, setList] = useState<Cm[]>([]);
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(async () => { const { data } = await sb.rpc("community_comment_list", { p_post: postId }); setList((data as Cm[] | null) ?? []); }, [sb, postId]);
+  const load = useCallback(async () => { const { data } = await sb.rpc("community_comment_list_v2", { p_post: postId }); setList((data as Cm[] | null) ?? []); }, [sb, postId]);
   async function send(e: React.FormEvent) {
     e.preventDefault(); setErr(null);
     const { error } = await sb.from("community_comments").insert({ post_id: postId, body: text.trim() });
@@ -106,7 +106,7 @@ function Comments({ sb, postId, count, signedIn, onChange, onReport }: { sb: Sup
         <div className="mt-2 flex flex-col gap-2">
           {list.map((c) => (
             <div key={c.id} className="rounded-lg border border-white/10 px-3 py-2">
-              <span className="text-xs"><strong>{c.author_name}</strong> <VerifiedBadge verified={c.author_verified} title={c.author_title} /> <span className="text-zinc-500">· {ago(c.created_at)}</span></span>
+              <span className="text-xs"><strong>{c.author_name}</strong> <VerifiedBadge verified={c.author_verified} title={c.author_title} role={c.author_role} /> <span className="text-zinc-500">· {ago(c.created_at)}</span></span>
               <p className="whitespace-pre-wrap">{c.body}</p>
               <button type="button" className="text-[11px] text-zinc-500 underline" onClick={() => onReport(c.id)}>Laporkan</button>
             </div>

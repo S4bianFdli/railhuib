@@ -1,9 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 
-export const ROLES = ["user", "contributor", "admin"] as const;
+export const ROLES = ["user", "contributor", "moderator", "admin"] as const;
 export type AppRole = (typeof ROLES)[number];
 
-const RANK: Record<AppRole, number> = { user: 0, contributor: 1, admin: 2 };
+const RANK: Record<AppRole, number> = { user: 0, contributor: 1, moderator: 2, admin: 3 };
 
 export type Session = {
   userId: string;
