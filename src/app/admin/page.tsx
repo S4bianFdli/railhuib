@@ -25,6 +25,7 @@ const tools: Item[] = [
   { href: "/admin/pengguna", name: "Pengguna", desc: "Daftar pengguna, role (termasuk Moderator), gelar, centang biru, dan ban." },
   { href: "/admin/rel-tinjauan", name: "Tinjauan rel", desc: "Setujui segmen rel cabang yang ditahan sistem (mis. Purwosari–Wonogiri)." },
   { href: "/admin/pengaturan", name: "Pengaturan situs", desc: "Mode maintenance." },
+  { href: "/admin/klb-komunitas", name: "Tinjau KLB komunitas", desc: "Setujui atau tolak draf KLB kiriman kontributor." },
   { href: "/admin/status-kereta", name: "Status KA harian", desc: "Catat KA/KLB terlambat, lebih awal, atau batal per tanggal." },
   { href: "/admin/whatsapp", name: "Data WhatsApp", desc: "Tempel teks saluran, ekstrak sensus lokomotif." },
   { href: "/admin/stations", name: "Editor stasiun", desc: "Ubah data stasiun." },
@@ -54,7 +55,7 @@ async function Gate() {
   const session = await getSession();
   if (!session) redirect("/login");
   if (session.role === "moderator") {
-    const mod = tools.filter((t) => ["/admin/status-kereta", "/admin/galeri", "/admin/komunitas"].includes(t.href));
+    const mod = tools.filter((t) => ["/admin/status-kereta", "/admin/galeri", "/admin/komunitas", "/admin/klb-komunitas"].includes(t.href));
     return <List title="Alat Moderator" items={mod} />;
   }
   if (session.role !== "admin") {

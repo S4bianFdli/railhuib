@@ -8,6 +8,7 @@ const links = [
   { href: "/kereta", label: "Jadwal KA" },
   { href: "/database", label: "Database" },
   { href: "/sensus", label: "Sensus" },
+  { href: "/klb", label: "KLB" },
   { href: "/galeri", label: "Galeri" },
   { href: "/komunitas", label: "Komunitas" },
   { href: "/info", label: "Info" },
