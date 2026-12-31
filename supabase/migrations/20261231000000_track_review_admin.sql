@@ -9,7 +9,7 @@ language sql stable security definer set search_path = '' as $$
   where (select private.is_admin())
     and s.railway_group = 'operating'
     and (s.routing_status = 'needs_review' or s.review_status <> 'none')
-    and s.geom && extensions.st_makeenvelope(p_west, p_south, p_east, p_north, 4326)
+    and extensions.st_intersects(s.geom, extensions.st_makeenvelope(p_west, p_south, p_east, p_north, 4326))
   order by s.id
   limit 300;
 $$;
