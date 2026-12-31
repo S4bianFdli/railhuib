@@ -9,7 +9,7 @@ async function Msg({ searchParams }: { searchParams: Promise<{ m?: string }> }) 
 
 export default function Page({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-3 px-6 text-center">
+    <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-3 px-4 sm:px-6 text-center">
       <p className="eyebrow">RailHub</p>
       <h1 className="text-2xl font-semibold">Sedang dalam pemeliharaan</h1>
       <Suspense fallback={null}><Msg searchParams={searchParams} /></Suspense>

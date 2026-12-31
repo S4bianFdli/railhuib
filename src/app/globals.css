@@ -76,3 +76,6 @@ body {
 input, select, textarea { color-scheme: dark; }
 
 @media (prefers-reduced-motion: reduce) { .glass-hover { transition: none; } }
+
+html, body { max-width: 100%; overflow-x: clip; }
+img, video, svg { max-width: 100%; }

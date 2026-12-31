@@ -61,7 +61,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center gap-6 px-6 py-16">
+    <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center gap-6 px-4 sm:px-6 py-16">
       <Link href="/" aria-label="Beranda"><Logo /></Link>
       <div className="glass flex flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">

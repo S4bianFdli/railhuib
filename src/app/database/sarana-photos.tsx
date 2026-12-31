@@ -53,9 +53,9 @@ export function SaranaPhotos() {
   const field = "rounded-md border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700";
   return (
     <div className="flex flex-col gap-3">
-      <input className={`${field} w-full`} placeholder="Cari seri, nomor unit, atau livery…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className={`${field} w-full`} placeholder="Cari sarana…" value={q} onChange={(e) => setQ(e.target.value)} />
       {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
         {groups.map((g) => {
           const p = g[0];
           return (
@@ -63,29 +63,25 @@ export function SaranaPhotos() {
               <button type="button" onClick={() => setOpen(g)} className="w-full overflow-hidden rounded-lg border border-zinc-200 text-left dark:border-zinc-800">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photoUrl(p.storage_path)} alt={`${p.sarana_class} ${p.unit_number ?? ""}`} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
-                <span className="block px-2 py-1.5 text-xs">
-                  <span className="block text-sm font-medium">{p.sarana_class}{p.unit_number ? ` · ${p.unit_number}` : ""}</span>
-                  <span className="block text-zinc-500">{KIND_LABEL[p.sarana_kind as keyof typeof KIND_LABEL] ?? p.sarana_kind}{p.livery_text ? ` · ${p.livery_text}` : ""}{g.length > 1 ? ` · ${g.length} foto` : ""}</span>
-                  <span className="block text-zinc-500">Foto: {p.photographer_name}</span>
-                </span>
+                <span className="block truncate px-2.5 py-2 text-sm font-medium">{p.sarana_class}{p.unit_number ? ` ${p.unit_number}` : ""}</span>
               </button>
             </li>
           );
         })}
       </ul>
-      {!loading && !err && groups.length === 0 && <p className="py-6 text-center text-sm text-zinc-500">Belum ada foto sarana. Kontributor/admin dapat mengunggah lewat Galeri.</p>}
+      {!loading && !err && groups.length === 0 && <p className="py-6 text-center text-sm text-zinc-500">Belum ada sarana.</p>}
       {loading && <p className="text-xs text-zinc-500">Memuat…</p>}
       {more && !loading && <button type="button" onClick={() => setPage(page + 1)} className="self-center text-sm underline">Muat lebih banyak</button>}
       {open && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setOpen(null)}>
           <div className="max-h-full w-full max-w-2xl overflow-auto rounded-lg bg-zinc-900 p-3 text-zinc-100" onClick={(e) => e.stopPropagation()}>
-            <p className="mb-2 text-sm font-semibold">{open[0].sarana_class}{open[0].unit_number ? ` · ${open[0].unit_number}` : ""}</p>
+            <p className="mb-2 text-sm font-semibold">{open[0].sarana_class}{open[0].unit_number ? ` ${open[0].unit_number}` : ""}</p>
             <div className="flex flex-col gap-3">
               {open.map((p) => (
                 <figure key={p.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={photoUrl(p.storage_path)} alt={p.sarana_class} className="max-h-[60vh] w-full rounded object-contain" />
-                  <figcaption className="mt-1 text-xs text-zinc-400">Foto: {p.photographer_name}{p.livery_text ? ` · livery ${p.livery_text}` : ""}{p.caption ? ` · ${p.caption}` : ""}</figcaption>
+                  <figcaption className="mt-1 text-xs text-zinc-400">Foto: {p.photographer_name}</figcaption>
                 </figure>
               ))}
             </div>

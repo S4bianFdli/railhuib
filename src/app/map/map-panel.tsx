@@ -33,7 +33,7 @@ function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number) {
 
 const SHORTCUTS: { label: string; href?: string; note?: string }[] = [
   { label: "Stasiun dekat" },
-  { label: "Lokomotif", href: "/database" },
+  { label: "Sarana", href: "/database" },
   { label: "Galeri", note: "Segera" },
 ];
 
@@ -93,7 +93,7 @@ export function MapPanel({ phase, stations, onSelect, sim, actions }: Props) {
   return (
     <aside
       aria-label="Menu peta"
-      className="absolute inset-x-0 bottom-0 z-10 flex max-h-[55vh] flex-col gap-3 rounded-t-2xl bg-zinc-900/95 p-3 text-zinc-100 shadow-xl backdrop-blur md:inset-y-3 md:left-3 md:right-auto md:max-h-none md:w-[360px] md:rounded-2xl"
+      className="absolute inset-x-0 bottom-0 z-10 flex max-h-[50dvh] flex-col gap-3 rounded-t-2xl bg-zinc-900/95 p-3 text-zinc-100 shadow-xl backdrop-blur md:inset-y-3 md:left-3 md:right-auto md:max-h-none md:w-[360px] md:rounded-2xl"
     >
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold">Peta kereta se-Indonesia</h2>
@@ -108,7 +108,7 @@ export function MapPanel({ phase, stations, onSelect, sim, actions }: Props) {
             {tabBtn("station", "Stasiun")}
           </div>
 
-          <ul className="flex items-start gap-2 overflow-x-auto pb-4 text-center text-[11px]">
+          <ul className="flex items-start gap-2 overflow-x-auto pb-2 text-center text-[11px]">
             {SHORTCUTS.map((s) => {
               const inner = (
                 <>
