@@ -25,6 +25,7 @@ const tools: Item[] = [
   { href: "/admin/pengguna", name: "Pengguna", desc: "Daftar pengguna, role (termasuk Moderator), gelar, centang biru, dan ban." },
   { href: "/admin/rel-tinjauan", name: "Tinjauan rel", desc: "Setujui segmen rel cabang yang ditahan sistem (mis. Purwosari–Wonogiri)." },
   { href: "/admin/pengaturan", name: "Pengaturan situs", desc: "Mode maintenance." },
+  { href: "/admin/sensus-center", name: "Command Center Sensus", desc: "Antrean laporan, tinjauan massal, dan kesehatan pemrosesan." },
   { href: "/admin/klb-komunitas", name: "Tinjau KLB komunitas", desc: "Setujui atau tolak draf KLB kiriman kontributor." },
   { href: "/admin/status-kereta", name: "Status KA harian", desc: "Catat KA/KLB terlambat, lebih awal, atau batal per tanggal." },
   { href: "/admin/whatsapp", name: "Data WhatsApp", desc: "Tempel teks saluran, ekstrak sensus lokomotif." },
