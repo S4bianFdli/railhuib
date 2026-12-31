@@ -300,9 +300,13 @@ export class SimController {
     const p = wibParts(simMs);
     const day = dayStartMs(p.date);
     try {
-      const d = decodeRunning(await getJson<RunningV2>(`/api/gapeka/window?s=${p.s}&d=${p.dow}&ahead=${ahead}&back=${BACK_S}`, this.abort.signal));
+      const [d, klb] = await Promise.all([
+        getJson<RunningV2>(`/api/gapeka/window?s=${p.s}&d=${p.dow}&ahead=${ahead}&back=${BACK_S}`, this.abort.signal).then(decodeRunning),
+        // KLB komunitas (terbit): gagal/kosong tidak boleh mengganggu simulasi GAPEKA
+        getJson<RunningV2>(`/api/klb/window?date=${p.date}&s=${p.s}&ahead=${ahead}&back=${BACK_S}`, this.abort.signal).then(decodeRunning).catch(() => null),
+      ]);
       const next = new Map<string, Item>();
-      for (const t of d.trips) {
+      for (const t of [...d.trips, ...(klb?.trips ?? [])]) {
         const ds = serviceDayStart(day, t.baseS);
         const key = instanceKey(t.id, ds);
         if (next.has(key)) continue; // tak ada entitas ganda
