@@ -138,7 +138,7 @@ export function GapekaAdmin() {
         <div className="flex flex-wrap items-center gap-2">
           {[
             { file: "gapeka-jawa-2026.json", label: "Muat data bawaan (GAPEKA Jawa 2026, 2.089 perjalanan)" },
-            { file: "gapeka-sumatra-2026.json", label: "Muat GAPEKA Sumatra 2026 (399 perjalanan, parsial)" },
+            { file: "gapeka-sumatra-2026.json", label: "Muat GAPEKA Sumatra 2026 (404 perjalanan, parsial)" },
             { file: "gapeka-sumatra-2026.json", label: "Muat Sumatra + validasi + AKTIFKAN (otomatis)", auto: true },
           ].map((b) => (
             <button key={b.label} type="button" disabled={busy} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700"

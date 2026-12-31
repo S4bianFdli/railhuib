@@ -50,8 +50,8 @@ export function DailyChat() {
         {msgs.length === 0 && <li className="m-auto text-zinc-500">Belum ada obrolan hari ini.</li>}
         {msgs.map((m) => (
           <li key={m.id} className={m.mine ? "self-end text-right" : ""}>
-            <span className="text-xs text-zinc-500">{m.author_name}<VerifiedBadge verified={m.author_verified} title={m.author_title} role={m.author_role} /> · {hm(m.created_at)}</span>
-            <p className={`inline-block max-w-full break-words rounded-lg px-2.5 py-1 ${m.mine ? "bg-sky-800 text-white" : "bg-zinc-800 text-zinc-100"}`}>{m.body}</p>
+            <p className="text-xs text-zinc-400">{m.author_name}<VerifiedBadge verified={m.author_verified} title={m.author_title} role={m.author_role} /></p>
+            <p className={`inline-block max-w-full break-words rounded-lg px-2.5 py-1 text-left ${m.mine ? "bg-sky-800 text-white" : "bg-zinc-800 text-zinc-100"}`}>{m.body} <span className="ml-1 align-bottom text-[10px] opacity-60">{hm(m.created_at)}</span></p>
           </li>
         ))}
       </ul>
