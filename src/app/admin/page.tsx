@@ -18,7 +18,7 @@ const tools: Item[] = [
   { href: "/admin/sensus", name: "Antrean Sensus", desc: "Terima, tolak, atau gabungkan pengajuan data sarana." },
   { href: "/admin/routes/connectivity", name: "Konektivitas rute", desc: "Periksa keterhubungan jaringan rute." },
   { href: "/admin/galeri", name: "Galeri & aturan sarana", desc: "Moderasi foto dan aturan KA → seri lokomotif." },
-  { href: "/admin/sarana", name: "Data lokomotif & livery", desc: "Daftar unit CC 201/203/204/206 dan livery-nya (ikon peta otomatis)." },
+  { href: "/admin/sarana", name: "Livery lokomotif", desc: "Daftar livery khusus yang bisa dipilih saat mengunggah foto lokomotif." },
   { href: "/admin/klb", name: "KLB dari teks", desc: "Tempel pengumuman KLB → versi GAPEKA draft parsial." },
   { href: "/admin/otomasi", name: "Status otomasi", desc: "Tugas terjadwal 24 jam, pemeriksaan kesehatan, riwayat." },
   { href: "/admin/komunitas", name: "Moderasi komunitas", desc: "Tinjau laporan konten komunitas; sembunyikan yang melanggar." },
