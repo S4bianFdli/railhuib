@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/rbac";
@@ -15,7 +14,6 @@ export default function Page() {
           <h1 className="text-2xl font-semibold tracking-tight">Kirim KLB</h1>
           <p className="text-sm text-zinc-400">Tempel pesan KLB apa adanya. Sistem membacanya jadi draf; moderator meninjau sebelum tampil.</p>
         </div>
-        <Link href="/klb" className="text-sm underline">KLB</Link>
       </header>
       <Suspense fallback={<p className="text-sm text-zinc-400">Memeriksa akses…</p>}><Gate /></Suspense>
     </main>
