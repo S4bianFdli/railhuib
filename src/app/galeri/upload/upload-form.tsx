@@ -9,6 +9,8 @@ export function UploadForm({ trusted }: { trusted: boolean }) {
   const [sb] = useState(() => createClient() as unknown as SupabaseClient);
   const [kind, setKind] = useState("locomotive");
   const [cls, setCls] = useState("");
+  const [livery, setLivery] = useState("");
+  const [liveries, setLiveries] = useState<{ id: string; name: string }[]>([]);
   const [photog, setPhotog] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,6 +24,15 @@ export function UploadForm({ trusted }: { trusted: boolean }) {
       const { data } = await sb.from("profiles").select("display_name, username").eq("id", u.user.id).maybeSingle();
       const p = data as { display_name: string | null; username: string | null } | null;
       if (live) setPhotog((cur) => cur || p?.display_name || p?.username || "");
+    })();
+    return () => { live = false; };
+  }, [sb]);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const { data } = await sb.from("liveries").select("id, name").is("archived_at", null).order("name").limit(200);
+      if (live) setLiveries((data ?? []) as { id: string; name: string }[]);
     })();
     return () => { live = false; };
   }, [sb]);
@@ -42,12 +53,13 @@ export function UploadForm({ trusted }: { trusted: boolean }) {
       const up = await sb.storage.from("gallery-photos").upload(path, blob, { contentType: "image/webp" });
       if (up.error) throw new Error("Unggah gagal (izin atau ukuran).");
       const ins = await sb.from("gallery_photos").insert({
-        sarana_kind: kind, sarana_class: cls.trim(), photographer_name: photog.trim(),
+        sarana_kind: kind, sarana_class: cls.trim(),
+        livery_id: isLoco && livery ? livery : null, livery_text: isLoco && livery ? (liveries.find((l) => l.id === livery)?.name ?? null) : null, photographer_name: photog.trim(),
         storage_path: path, uploaded_by: u.user.id, status: "published",
       });
       if (ins.error) { await sb.storage.from("gallery-photos").remove([path]); throw new Error(ins.error.message.includes("Batas unggah") ? ins.error.message : "Data foto ditolak."); }
       setMsg({ ok: true, text: "Foto terbit di sarana dan galeri." });
-      setFile(null); setCls("");
+      setFile(null); setCls(""); setLivery("");
     } catch (er) { setMsg({ ok: false, text: (er as Error).message }); }
     setBusy(false);
   }
@@ -68,6 +80,13 @@ export function UploadForm({ trusted }: { trusted: boolean }) {
       <label className={L}>{isLoco ? "Seri lokomotif *" : "Nama sarana *"}
         <input value={cls} onChange={(e) => setCls(e.target.value)} maxLength={60} className="input-glass" placeholder={isLoco ? "CC 206" : "KRDI Jenggala"} />
       </label>
+      {isLoco && liveries.length > 0 && (
+        <label className={L}>Livery (pilih bila berlivery khusus)
+          <select value={livery} onChange={(e) => setLivery(e.target.value)} className="input-glass">
+            <option value="">Standar / tanpa livery</option>{liveries.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </label>
+      )}
       <label className={L}>Nama fotografer *<input value={photog} onChange={(e) => setPhotog(e.target.value)} maxLength={80} className="input-glass" /></label>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-emerald-900/70" : "bg-red-900/70"}`}>{msg.text}</p>}
       <button type="submit" disabled={busy} className="btn-signal">{busy ? "Mengunggah…" : "Terbitkan foto"}</button>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Item = { id: string; publicId: string; module: string; action: string; name: string | null; contributor: string | null; status: string; ageH: number; photo: string | null; unknown: string[]; dup: boolean };
 type Data = {
+  report: { sinceHours: number; newSubmissions: number; accepted: number; rejected: number; needsInfo: number; galleryPhotos: number; klbDrafts: number };
   queues: Record<string, Item[]>; totals: Record<string, number>;
   health: { jobsPending: number; jobsFailed: number; jobsStuck: number; oldestPendingMin: number | null; lastErrors: string[] };
   history: { id: number; submission_id: string; event: string; from_status: string | null; to_status: string | null; created_at: string }[];
@@ -64,6 +65,13 @@ export function SensusCenter() {
         <span>Job menunggu: {h.jobsPending}{h.oldestPendingMin !== null ? ` (tertua ${h.oldestPendingMin} mnt)` : ""}</span>
         <span>Gagal: {h.jobsFailed}</span><span>Macet: {h.jobsStuck}</span>
         {h.lastErrors.length > 0 && <span className="w-full text-xs text-amber-300">Galat terakhir: {h.lastErrors.join(" | ")}</span>}
+      </section>
+
+      <section aria-label="Laporan harian" className="glass flex flex-wrap gap-x-6 gap-y-1 px-4 py-3 text-sm">
+        <strong>{data.report.sinceHours} jam terakhir</strong>
+        <span>Laporan baru: {data.report.newSubmissions}</span><span>Diterima: {data.report.accepted}</span>
+        <span>Ditolak: {data.report.rejected}</span><span>Minta perbaikan: {data.report.needsInfo}</span>
+        <span>Foto galeri baru: {data.report.galleryPhotos}</span><span>Draf KLB baru: {data.report.klbDrafts}</span>
       </section>
 
       <div role="tablist" className="flex flex-wrap gap-2">

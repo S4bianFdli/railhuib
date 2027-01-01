@@ -57,7 +57,25 @@ export async function GET() {
   const statusCount: Record<string, number> = {};
   for (const r of (counts.data ?? []) as { status: string }[]) statusCount[r.status] = (statusCount[r.status] ?? 0) + 1;
 
+  // laporan 24 jam terakhir (hanya hitungan)
+  const since = new Date(now - 24 * 3_600_000).toISOString();
+  const cnt = async (table: string, col: string, extra?: (q: any) => any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    let q = sb.from(table).select("id", { count: "exact", head: true }).gte(col, since);
+    if (extra) q = extra(q);
+    const { count } = await q;
+    return count ?? 0;
+  };
+  const [rNew, rAcc, rRej, rInfo, rPhoto, rKlb] = await Promise.all([
+    cnt("sensus_submissions", "created_at"),
+    cnt("sensus_events", "created_at", (q) => q.eq("to_status", "accepted")),
+    cnt("sensus_events", "created_at", (q) => q.eq("to_status", "rejected")),
+    cnt("sensus_events", "created_at", (q) => q.eq("to_status", "needs_info")),
+    cnt("gallery_photos", "created_at"),
+    cnt("klb_drafts", "created_at"),
+  ]);
+
   return Response.json({
+    report: { sinceHours: 24, newSubmissions: rNew, accepted: rAcc, rejected: rRej, needsInfo: rInfo, galleryPhotos: rPhoto, klbDrafts: rKlb },
     queues: out,
     totals: { ...statusCount },
     health: {
