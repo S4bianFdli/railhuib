@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { after, type NextRequest } from "next/server";
 import { serviceClient } from "@/lib/inbox/service-client";
-import { formatSummary, HELP_TEXT, parseCommand, SITE, summarize, type TripRow } from "@/lib/wa/bot";
+import { extractSensus, formatSummary, HELP_TEXT, parseCommand, SITE, summarize, trustedSenders, type TripRow } from "@/lib/wa/bot";
 import { sendImage, sendText } from "@/lib/wa/send";
 
 export const maxDuration = 30;
@@ -30,8 +30,10 @@ function allow(hash: string): boolean {
   return true;
 }
 
-async function reply(sb: NonNullable<ReturnType<typeof serviceClient>>, to: string, cmd: ReturnType<typeof parseCommand>) {
+type Cmd = ReturnType<typeof parseCommand> & { auto?: number };
+async function reply(sb: NonNullable<ReturnType<typeof serviceClient>>, to: string, cmd: Cmd) {
   if (cmd.kind === "help") return void (await sendText(to, HELP_TEXT));
+  if (cmd.kind === "sensus" && cmd.auto) return void (await sendText(to, `${cmd.auto} sensus langsung tampil di peta sebagai *penilaian komunitas* (bukan verifikasi resmi). Komunitas bisa menilai Sesuai/Tidak sesuai.`));
   if (cmd.kind === "sensus") return void (await sendText(to, `Terima kasih! ${cmd.count} laporan sensus diterima dan menunggu tinjauan admin (bukan langsung terverifikasi). Jangan kirim data palsu: nomor sarana dan lokasi harus sesuai pengamatan.`));
   const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
   const [{ data }, { data: st }] = await Promise.all([
@@ -66,8 +68,12 @@ export async function POST(request: NextRequest) {
   try { payload = JSON.parse(raw); } catch { return new Response("OK", { status: 200 }); }
 
   const todayWib = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
-  const rows: { wa_message_id: string; sender_hash: string; body: string }[] = [];
-  const replies: { to: string; cmd: ReturnType<typeof parseCommand> }[] = [];
+  const rows: { wa_message_id: string; sender_hash: string; body: string; status?: string }[] = [];
+  const replies: { to: string; cmd: Cmd }[] = [];
+  // Pengirim tepercaya (diatur pemilik lewat env): sensus langsung tampil sebagai penilaian komunitas, tetap berlabel bukan resmi.
+  const trusted = trustedSenders(process.env.WA_TRUSTED_SENDERS);
+  const trustedUser = process.env.WA_TRUSTED_USER_ID;
+  const auto: Record<string, unknown>[] = [];
   for (const e of payload.entry ?? []) for (const c of e.changes ?? []) for (const m of c.value?.messages ?? []) {
     const body = m.type === "text" ? m.text?.body?.trim() : undefined;
     if (!m.id || !m.from) continue;
@@ -76,8 +82,20 @@ export async function POST(request: NextRequest) {
     if (!allow(hash)) continue; // batas laju per pengirim
     const cmd = parseCommand(body, todayWib);
     // hanya sensus yang disimpan (untuk ditinjau Admin); pertanyaan status tidak disimpan
+    const isTrusted = trusted.has(m.from.replace(/\D/g, "")) && !!trustedUser && /^[0-9a-f-]{36}$/i.test(trustedUser);
+    if (cmd.kind === "sensus" && isTrusted) {
+      const cands = extractSensus(body, todayWib);
+      for (const c of cands) auto.push({ train_number: c.trainNumber, observed_on: c.observedOn, sarana_kind: "locomotive", unit_number: c.unit, sarana_class: c.cls, depot: c.depot, note: `Sumber: WhatsApp (pengirim tepercaya)${c.position ? ` · posisi terakhir: ${c.position}` : ""}`.slice(0, 300), submitted_by: trustedUser });
+      rows.push({ wa_message_id: m.id, sender_hash: hash, body: body.slice(0, 4000), status: "done" });
+      replies.push({ to: m.from, cmd: { ...cmd, auto: cands.length } });
+      continue;
+    }
     if (cmd.kind === "sensus") rows.push({ wa_message_id: m.id, sender_hash: hash, body: body.slice(0, 4000) });
     replies.push({ to: m.from, cmd });
+  }
+  if (auto.length) {
+    const { error } = await sb.from("train_sightings").upsert(auto as never, { onConflict: "submitted_by,train_number,observed_on,unit_number", ignoreDuplicates: true });
+    if (error) return new Response("Retry", { status: 500 });
   }
   if (rows.length) {
     const { error } = await sb.from("wa_inbox").upsert(rows, { onConflict: "wa_message_id", ignoreDuplicates: true });

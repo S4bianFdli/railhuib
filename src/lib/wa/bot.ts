@@ -10,11 +10,22 @@ export type Command =
 
 const TRAIN_ONLY = /^(?:ka|kereta|jadwal|posisi|cek)?\s*\.?\s*(\d{1,5}[A-Za-z]?)\s*$/i;
 
+/** Ekstrak kandidat sensus dari pesan (sama persis dengan yang dipakai parseCommand). */
+export function extractSensus(text: string, todayWib: string) {
+  const t = text.trim();
+  return parseWaText(t.replace(/^sensus\s*[:\-]?\s*/i, (m) => (/^sensus/i.test(m) && !/\bka\b/i.test(t) ? "KA " : "")), todayWib);
+}
+
+/** Daftar pengirim tepercaya dari env WA_TRUSTED_SENDERS (nomor, dipisah koma; hanya angka yang dibandingkan). Kosong = tidak ada. */
+export function trustedSenders(env: string | undefined): Set<string> {
+  return new Set((env ?? "").split(",").map((x) => x.replace(/\D/g, "")).filter((x) => x.length >= 8));
+}
+
 /** Mengenali perintah dari teks pengguna. Pesan berisi nomor KA + nomor lokomotif dianggap sensus (mis. teruskan dari Saluran). */
 export function parseCommand(text: string, todayWib: string): Command {
   const t = text.trim();
   if (!t) return { kind: "help" };
-  const asSensus = parseWaText(t.replace(/^sensus\s*[:\-]?\s*/i, (m) => (/^sensus/i.test(m) && !/\bka\b/i.test(t) ? "KA " : "")), todayWib);
+  const asSensus = extractSensus(t, todayWib);
   if (asSensus.length) return { kind: "sensus", count: asSensus.length };
   const m = TRAIN_ONLY.exec(t);
   if (m) return { kind: "train", number: m[1].toUpperCase() };

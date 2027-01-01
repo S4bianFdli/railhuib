@@ -7,7 +7,7 @@ import { KIND_LABEL, photoUrl, type Photo } from "@/lib/gallery";
 
 const PAGE = 60;
 
-/** Database sarana berbasis foto unggahan kontributor/admin (Galeri). Satu kartu per unit/seri, kredit fotografer selalu tampil. */
+/** Database sarana (bukan lokomotif): semua foto tampil satu per satu berdasarkan nama sarana, tanpa pengelompokan seri. Lokomotif ada di tab "Lokomotif & livery". */
 export function SaranaPhotos() {
   const [sb] = useState(() => createClient() as unknown as SupabaseClient);
   const [q, setQ] = useState("");
@@ -27,7 +27,7 @@ export function SaranaPhotos() {
       setLoading(true); setErr(null);
       let query = sb.from("gallery_photos")
         .select("id, sarana_kind, sarana_class, unit_number, depot, livery_text, caption, photographer_name, storage_path, taken_on, status, created_at")
-        .eq("status", "published").order("sarana_class").order("unit_number").range(page * PAGE, page * PAGE + PAGE);
+        .eq("status", "published").eq("sarana_kind", "other").order("sarana_class").order("created_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE);
       if (qa) { const s = qa.replace(/[%,()]/g, " "); query = query.or(`sarana_class.ilike.%${s}%,unit_number.ilike.%${s}%,livery_text.ilike.%${s}%`); }
       const { data, error } = await query;
       if (!live) return;
@@ -41,14 +41,7 @@ export function SaranaPhotos() {
     return () => { live = false; };
   }, [sb, qa, page]);
 
-  const groups = useMemo(() => {
-    const m = new Map<string, Photo[]>();
-    for (const p of rows) {
-      const k = `${p.sarana_class}|${p.unit_number ?? ""}`;
-      const a = m.get(k); if (a) a.push(p); else m.set(k, [p]);
-    }
-    return [...m.values()];
-  }, [rows]);
+  const groups = useMemo(() => rows.map((p) => [p]), [rows]);
 
   const field = "rounded-md border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700";
   return (
@@ -62,20 +55,20 @@ export function SaranaPhotos() {
             <li key={p.id}>
               <button type="button" onClick={() => setOpen(g)} className="w-full overflow-hidden rounded-lg border border-zinc-200 text-left dark:border-zinc-800">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photoUrl(p.storage_path)} alt={`${p.sarana_class} ${p.unit_number ?? ""}`} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
-                <span className="block truncate px-2.5 py-2 text-sm font-medium">{p.sarana_class}{p.unit_number ? ` ${p.unit_number}` : ""}</span>
+                <img src={photoUrl(p.storage_path)} alt={p.sarana_class} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
+                <span className="block truncate px-2.5 py-2 text-sm font-medium">{p.sarana_class}</span>
               </button>
             </li>
           );
         })}
       </ul>
-      {!loading && !err && groups.length === 0 && <p className="py-6 text-center text-sm text-zinc-500">Belum ada sarana.</p>}
+      {!loading && !err && groups.length === 0 && <p className="py-6 text-center text-sm text-zinc-500">Belum ada foto sarana.</p>}
       {loading && <p className="text-xs text-zinc-500">Memuat…</p>}
       {more && !loading && <button type="button" onClick={() => setPage(page + 1)} className="self-center text-sm underline">Muat lebih banyak</button>}
       {open && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setOpen(null)}>
           <div className="max-h-full w-full max-w-2xl overflow-auto rounded-lg bg-zinc-900 p-3 text-zinc-100" onClick={(e) => e.stopPropagation()}>
-            <p className="mb-2 text-sm font-semibold">{open[0].sarana_class}{open[0].unit_number ? ` ${open[0].unit_number}` : ""}</p>
+            <p className="mb-2 text-sm font-semibold">{open[0].sarana_class}</p>
             <div className="flex flex-col gap-3">
               {open.map((p) => (
                 <figure key={p.id}>

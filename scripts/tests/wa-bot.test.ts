@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { formatSummary, parseCommand, summarize, type TripRow } from "../../src/lib/wa/bot";
+import { extractSensus, formatSummary, parseCommand, summarize, trustedSenders, type TripRow } from "../../src/lib/wa/bot";
 
 const today = "2026-12-30";
 assert.deepEqual(parseCommand("181", today), { kind: "train", number: "181" });
@@ -25,4 +25,16 @@ const canc = summarize(rows, { kind: "cancelled", minutes: 0, note: "gangguan" }
 assert.equal(canc.label, "Dibatalkan hari ini");
 assert.equal(canc.next, null);
 assert.equal(summarize([], null, at), null);
-console.log("PASS wa-bot (13/13)");
+// pengirim tepercaya: hanya angka yang dibandingkan; nomor pendek/kosong diabaikan
+const ts = trustedSenders("+62 812-3456-7890, 6281299998888 ,123,");
+assert.equal(ts.has("6281234567890"), true);
+assert.equal(ts.has("6281299998888"), true);
+assert.equal(ts.size, 2);
+assert.equal(trustedSenders(undefined).size, 0);
+// ekstraksi sensus konsisten dengan parseCommand
+const ex = extractSensus("SENSUS 181 CC 206 13 63 YK", today);
+assert.equal(ex.length, 1);
+assert.equal(ex[0].trainNumber, "181");
+assert.equal(ex[0].unit, "CC 206 13 63");
+assert.equal(extractSensus("halo", today).length, 0);
+console.log("PASS wa-bot (19/19)");
