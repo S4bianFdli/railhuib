@@ -28,7 +28,10 @@ export function DailyChat() {
     return () => { clearTimeout(t0); clearInterval(t); };
   }, [sb, load]);
 
-  useEffect(() => { const el = box.current; if (el) el.scrollTop = el.scrollHeight; }, [msgs.length]);
+  // gulir ke pesan terbaru hanya bila pengguna memang sedang di bawah (agar tidak mengganggu saat membaca pesan lama)
+  const stick = useRef(true);
+  useEffect(() => { const el = box.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [msgs.length]);
+  function onScroll() { const el = box.current; if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -37,30 +40,30 @@ export function DailyChat() {
     const { error } = await sb.from("chat_messages").insert({ body: body.trim().slice(0, 300) });
     setBusy(false);
     if (error) return setErr(error.message.includes("Terlalu cepat") ? error.message : "Gagal mengirim.");
-    setBody(""); void load();
+    setBody(""); stick.current = true; void load();
   }
 
   return (
-    <section aria-label="Chat harian" className="flex flex-col gap-2 rounded-lg border border-zinc-700 p-3">
+    <section aria-label="Chat harian" className="glass flex flex-col gap-2 p-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">Chat hari ini</h2>
+        <h2 className="text-lg font-semibold">Obrolan railfans</h2>
         <span className="text-xs text-zinc-500">Dihapus otomatis tiap pukul 00.00 WIB</span>
       </div>
-      <ul ref={box} className="flex h-72 flex-col gap-1.5 overflow-y-auto text-sm">
-        {msgs.length === 0 && <li className="m-auto text-zinc-500">Belum ada obrolan hari ini.</li>}
+      <ul ref={box} onScroll={onScroll} className="flex h-[58dvh] min-h-64 flex-col gap-2 overflow-y-auto overflow-x-hidden pr-1 text-sm">
+        {msgs.length === 0 && <li className="m-auto text-center text-zinc-500">Belum ada pesan hari ini.<br />Mulai obrolan pertama.</li>}
         {msgs.map((m) => (
-          <li key={m.id} className={m.mine ? "self-end text-right" : ""}>
+          <li key={m.id} className={`max-w-[85%] ${m.mine ? "self-end text-right" : "self-start"}`}>
             <p className="text-xs text-zinc-400">{m.author_name}<VerifiedBadge verified={m.author_verified} title={m.author_title} role={m.author_role} /></p>
-            <p className={`inline-block max-w-full break-words rounded-lg px-2.5 py-1 text-left ${m.mine ? "bg-sky-800 text-white" : "bg-zinc-800 text-zinc-100"}`}>{m.body} <span className="ml-1 align-bottom text-[10px] opacity-60">{hm(m.created_at)}</span></p>
+            <p className={`inline-block max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-1.5 text-left ${m.mine ? "bg-sky-800 text-white" : "bg-zinc-700 text-zinc-100"}`}>{m.body} <span className="ml-1 align-bottom text-[10px] opacity-60">{hm(m.created_at)}</span></p>
           </li>
         ))}
       </ul>
       {signedIn ? (
         <form onSubmit={send} className="flex gap-2">
           <input value={body} onChange={(e) => setBody(e.target.value)} maxLength={300} placeholder="Tulis pesan…" aria-label="Pesan" className="min-w-0 flex-1 rounded-md border border-zinc-700 bg-transparent px-2 py-1.5 text-sm" />
-          <button disabled={busy || !body.trim()} className="rounded-md bg-sky-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Kirim</button>
+          <button disabled={busy || !body.trim()} className="btn-signal px-4 py-1.5 text-sm">Kirim</button>
         </form>
-      ) : <p className="text-sm text-zinc-500">Masuk untuk ikut mengobrol.</p>}
+      ) : <p className="text-sm text-zinc-400"><a href="/login" className="text-signal underline">Masuk</a> untuk ikut mengobrol.</p>}
       {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
     </section>
   );
