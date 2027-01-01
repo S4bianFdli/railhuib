@@ -25,6 +25,6 @@ export default function SensusAdminPage() {
 async function Gate() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (session.role !== "admin") return <p role="alert" className="text-sm text-red-700">Halaman ini khusus Admin.</p>;
-  return <SensusAdmin />;
+  if (session.role !== "admin" && session.role !== "moderator") return <p role="alert" className="text-sm text-red-700">Halaman ini khusus Admin dan Moderator.</p>;
+  return <SensusAdmin isAdmin={session.role === "admin"} />;
 }

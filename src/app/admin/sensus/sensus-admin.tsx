@@ -11,7 +11,7 @@ type Cand = { entity_type: string; entity_id: string; public_id: string; label: 
 
 const btn = "rounded border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700";
 
-export function SensusAdmin() {
+export function SensusAdmin({ isAdmin }: { isAdmin: boolean }) {
   const [status, setStatus] = useState("submitted");
   const [rows, setRows] = useState<Row[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -80,7 +80,7 @@ export function SensusAdmin() {
                   {cands[r.id].map((c) => (
                     <li key={c.entity_id} className="flex flex-wrap items-center gap-2">
                       <span>{c.public_id} · {c.label} · skor {c.score} · {c.reasons.join(", ")} · {c.status}</span>
-                      <button className={btn} disabled={busy !== null} onClick={() => { if (confirm(`Gabungkan ${r.public_id} ke ${c.public_id}?`)) void act(r, "merge", { targetEntityId: c.entity_id }); }}>Gabungkan</button>
+                      {isAdmin && <button className={btn} disabled={busy !== null} onClick={() => { if (confirm(`Gabungkan ${r.public_id} ke ${c.public_id}?`)) void act(r, "merge", { targetEntityId: c.entity_id }); }}>Gabungkan</button>}
                     </li>
                   ))}
                 </ul>
@@ -88,13 +88,13 @@ export function SensusAdmin() {
               <input className="rounded border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700" placeholder="Catatan/pesan (wajib untuk tolak & minta perbaikan)"
                 value={note[r.id] ?? ""} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} />
               <div className="flex flex-wrap gap-2">
-                <button className={btn} disabled={busy !== null} onClick={() => void act(r, "accept")}>Terima</button>
+                {isAdmin && <button className={btn} disabled={busy !== null} onClick={() => void act(r, "accept")}>Terima</button>}
                 <button className={btn} disabled={busy !== null} onClick={() => void act(r, "request-info")}>Minta perbaikan</button>
                 <button className={btn} disabled={busy !== null} onClick={() => { if (confirm(`Tolak ${r.public_id}?`)) void act(r, "reject"); }}>Tolak</button>
               </div>
             </>
           )}
-          {r.status === "accepted" && (
+          {isAdmin && r.status === "accepted" && (
             <div className="flex gap-2">
               <button className={btn} disabled={busy !== null} onClick={() => void act(r, "community", { apply: true })}>Terapkan label komunitas</button>
               <button className={btn} disabled={busy !== null} onClick={() => void act(r, "community", { apply: false })}>Cabut label</button>

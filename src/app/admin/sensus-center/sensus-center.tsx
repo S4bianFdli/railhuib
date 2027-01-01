@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 
 type Item = { id: string; publicId: string; module: string; action: string; name: string | null; contributor: string | null; status: string; ageH: number; photo: string | null; unknown: string[]; dup: boolean };
 type Data = {
+  role: string;
   report: { sinceHours: number; newSubmissions: number; accepted: number; rejected: number; needsInfo: number; galleryPhotos: number; klbDrafts: number };
   queues: Record<string, Item[]>; totals: Record<string, number>;
-  health: { jobsPending: number; jobsFailed: number; jobsStuck: number; oldestPendingMin: number | null; lastErrors: string[] };
+  health: { jobsPending: number; jobsFailed: number; jobsStuck: number; oldestPendingMin: number | null; lastErrors: string[] } | null;
   history: { id: number; submission_id: string; event: string; from_status: string | null; to_status: string | null; created_at: string }[];
 };
 const TABS: [string, string][] = [
@@ -57,15 +58,16 @@ export function SensusCenter() {
 
   if (!data) return <p className="text-sm text-zinc-400">{msg ?? "Memuat…"}</p>;
   const h = data.health;
-  const warn = h.jobsFailed > 0 || h.jobsStuck > 0 || (h.oldestPendingMin ?? 0) > 30;
+  const isAdmin = data.role === "admin";
+  const warn = !!h && (h.jobsFailed > 0 || h.jobsStuck > 0 || (h.oldestPendingMin ?? 0) > 30);
   return (
     <div className="flex flex-col gap-5">
-      <section aria-label="Kesehatan pemrosesan" className={`glass flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3 text-sm ${warn ? "border border-amber-500/60" : ""}`}>
+      {h && <section aria-label="Kesehatan pemrosesan" className={`glass flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3 text-sm ${warn ? "border border-amber-500/60" : ""}`}>
         <strong>{warn ? "Perlu perhatian" : "Pemrosesan normal"}</strong>
         <span>Job menunggu: {h.jobsPending}{h.oldestPendingMin !== null ? ` (tertua ${h.oldestPendingMin} mnt)` : ""}</span>
         <span>Gagal: {h.jobsFailed}</span><span>Macet: {h.jobsStuck}</span>
         {h.lastErrors.length > 0 && <span className="w-full text-xs text-amber-300">Galat terakhir: {h.lastErrors.join(" | ")}</span>}
-      </section>
+      </section>}
 
       <section aria-label="Laporan harian" className="glass flex flex-wrap gap-x-6 gap-y-1 px-4 py-3 text-sm">
         <strong>{data.report.sinceHours} jam terakhir</strong>
@@ -88,7 +90,7 @@ export function SensusCenter() {
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Catatan untuk pengirim (wajib untuk tolak / minta perbaikan)" className="rounded border border-zinc-700 bg-transparent px-3 py-2 text-sm" />
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className={btn} onClick={() => setSel(new Set(items.map((i) => i.id)))}>Pilih semua</button>
-            <button type="button" className={btn} disabled={busy || !sel.size} onClick={() => batch("accept")}>Terima ({sel.size})</button>
+            {isAdmin && <button type="button" className={btn} disabled={busy || !sel.size} onClick={() => batch("accept")}>Terima ({sel.size})</button>}
             <button type="button" className={btn} disabled={busy || !sel.size} onClick={() => batch("request-info")}>Minta perbaikan</button>
             <button type="button" className={btn} disabled={busy || !sel.size} onClick={() => batch("reject")}>Tolak</button>
           </div>

@@ -19,6 +19,6 @@ export default function Page() {
 async function Gate() {
   const s = await getSession();
   if (!s) redirect("/login");
-  if (s.role !== "admin") return <p role="alert" className="glass px-4 py-3 text-sm text-red-200">Halaman ini khusus Admin.</p>;
+  if (s.role !== "admin" && s.role !== "moderator") return <p role="alert" className="glass px-4 py-3 text-sm text-red-200">Halaman ini khusus Admin dan Moderator.</p>;
   return <SensusCenter />;
 }

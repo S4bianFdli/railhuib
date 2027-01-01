@@ -89,7 +89,7 @@ export async function report(request: NextRequest, rawId: string) {
 const ADMIN_COLS = "id, public_id, module, action, target_entity_type, target_entity_id, payload, unknown_fields, observed_on, observed_location, source_reference, evidence_note, status, contributor_name, submitted_by, review_message, reviewed_by, reviewed_at, resulting_entity_type, resulting_entity_id, submitted_at, created_at";
 
 export async function adminQueue(request: NextRequest) {
-  try { await requireRole("admin"); } catch (e) { return authErrorResponse(e); }
+  try { await requireRole("moderator"); } catch (e) { return authErrorResponse(e); }
   const sp = request.nextUrl.searchParams;
   const limit = Math.min(Math.max(Number(sp.get("limit") ?? 30) || 30, 1), 100);
   const supabase = await untypedClient();
@@ -106,7 +106,8 @@ const adminAction = z.object({ targetEntityId: z.uuid().optional(), message: z.s
 
 /** POST /api/admin/sensus/[id]/{accept|merge|reject|request-info|community}. Peran Admin dicek di server DAN di RPC/RLS. */
 export async function adminAct(request: NextRequest, rawId: string, action: string) {
-  try { await requireRole("admin"); } catch (e) { return authErrorResponse(e); }
+  // Moderator: hanya tolak / minta perbaikan. Terima, gabung, dan label komunitas tetap Admin (dicek juga di RLS/RPC).
+  try { await requireRole(action === "reject" || action === "request-info" ? "moderator" : "admin"); } catch (e) { return authErrorResponse(e); }
   const id = await resolveId(rawId); if (typeof id !== "string") return id;
   let body: unknown = {};
   try { const t = await request.text(); body = t ? JSON.parse(t) : {}; } catch { return Response.json({ error: "Body harus berupa JSON." }, { status: 400 }); }
@@ -135,7 +136,7 @@ export async function adminAct(request: NextRequest, rawId: string, action: stri
 }
 
 export async function adminReports(request: NextRequest) {
-  try { await requireRole("admin"); } catch (e) { return authErrorResponse(e); }
+  try { await requireRole("moderator"); } catch (e) { return authErrorResponse(e); }
   const status = request.nextUrl.searchParams.get("status") ?? "open";
   const supabase = await untypedClient();
   let q = supabase.from("sensus_reports").select("id, submission_id, assessment_id, reason, status, created_at").order("created_at", { ascending: true }).limit(100);
@@ -146,7 +147,7 @@ export async function adminReports(request: NextRequest) {
 }
 
 export async function adminReportUpdate(request: NextRequest, rid: string) {
-  try { await requireRole("admin"); } catch (e) { return authErrorResponse(e); }
+  try { await requireRole("moderator"); } catch (e) { return authErrorResponse(e); }
   if (!UUID_RE.test(rid)) return Response.json({ error: "ID tidak valid." }, { status: 400 });
   const b = await json(request); if ("err" in b) return b.err;
   const p = z.object({ status: z.enum(["actioned", "dismissed"]) }).strict().safeParse(b.v); if (!p.success) return bad(p.error);

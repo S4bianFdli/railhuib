@@ -7,7 +7,8 @@ const nameOf = (p: Record<string, unknown>) => String(p.number ?? p.name ?? p.ti
 
 /** GET /api/admin/sensus/center — Admin. Antrean turunan + kesehatan pemrosesan. Hanya membaca; aksi memakai endpoint sensus yang sudah ada. */
 export async function GET() {
-  try { await requireRole("admin"); } catch (e) { return authErrorResponse(e); }
+  let role: string;
+  try { role = (await requireRole("moderator")).role; } catch (e) { return authErrorResponse(e); }
   const sb = await untypedClient();
   const [subs, dups, jobs, events, counts] = await Promise.all([
     sb.from("sensus_submissions").select(COLS).in("status", ["submitted", "needs_info", "accepted"]).order("created_at", { ascending: true }).limit(300),
@@ -75,10 +76,11 @@ export async function GET() {
   ]);
 
   return Response.json({
+    role,
     report: { sinceHours: 24, newSubmissions: rNew, accepted: rAcc, rejected: rRej, needsInfo: rInfo, galleryPhotos: rPhoto, klbDrafts: rKlb },
     queues: out,
     totals: { ...statusCount },
-    health: {
+    health: role !== "admin" ? null : {
       jobsPending: pend.length, jobsFailed: failed.length, jobsStuck: stuck.length,
       oldestPendingMin: pend.length ? Math.round((now - Date.parse(pend[0].created_at)) / 60_000) : null,
       lastErrors: failed.slice(-3).map((j) => (j.last_error ?? "").slice(0, 160)),

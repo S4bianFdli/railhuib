@@ -56,7 +56,7 @@ async function Gate() {
   const session = await getSession();
   if (!session) redirect("/login");
   if (session.role === "moderator") {
-    const mod = tools.filter((t) => ["/admin/status-kereta", "/admin/galeri", "/admin/komunitas", "/admin/klb-komunitas"].includes(t.href));
+    const mod = tools.filter((t) => ["/admin/status-kereta", "/admin/galeri", "/admin/komunitas", "/admin/klb-komunitas", "/admin/sensus", "/admin/sensus-center"].includes(t.href));
     return <List title="Alat Moderator" items={mod} />;
   }
   if (session.role !== "admin") {
