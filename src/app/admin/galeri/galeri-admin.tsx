@@ -24,7 +24,7 @@ export function GaleriAdmin() {
 
   async function removePhoto(p: Photo) {
     if (!confirm("Hapus foto ini secara permanen (file dan data)? Tidak dapat dibatalkan.")) return;
-    const st = await sb.storage.from("gallery-photos").remove([p.storage_path]);
+    const st = p.storage_path.startsWith("/") ? { error: null } : await sb.storage.from("gallery-photos").remove([p.storage_path]);
     if (st.error) return setMsg({ ok: false, text: "Gagal menghapus file foto." });
     const { error } = await sb.from("gallery_photos").delete().eq("id", p.id);
     setMsg(error ? { ok: false, text: "File terhapus, tetapi data foto gagal dihapus." } : { ok: true, text: "Foto dihapus." });

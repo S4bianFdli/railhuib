@@ -125,7 +125,7 @@ export class SimController {
       for (const r of data ?? []) {
         tx.set(r.train_number, `${r.unit_number}${r.livery_text ? ` · livery ${r.livery_text}` : ""} (penilaian komunitas)`);
         if (!r.photo_path) continue; // tanpa foto -> ikon kereta biasa
-        const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery-photos/${r.photo_path}`;
+        const url = r.photo_path.startsWith("/") ? r.photo_path : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery-photos/${r.photo_path}`;
         ph.set(r.train_number, { url, credit: r.photo_credit ?? null });
         const pid = `photo-${r.photo_path}`;
         if (await ensurePhotoIcon(this.map, pid, url)) m.set(r.train_number, pid);
