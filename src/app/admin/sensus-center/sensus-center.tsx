@@ -79,7 +79,7 @@ export function SensusCenter() {
       <div role="tablist" className="flex flex-wrap gap-2">
         {TABS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => { setTab(k); setSel(new Set()); }}
-            className={`rounded-full border px-3 py-1.5 text-sm ${tab === k ? "bg-white text-zinc-900" : "border-zinc-600"}`}>{l} ({data.queues[k]?.length ?? 0})</button>
+            className={`rounded-full border px-3 py-1.5 text-sm ${tab === k ? "bg-signal text-zinc-900 border-transparent" : "border-zinc-600"}`}>{l} ({data.queues[k]?.length ?? 0})</button>
         ))}
       </div>
       <p className="text-xs text-zinc-500">Total: {Object.entries(data.totals).map(([k, v]) => `${k} ${v}`).join(" · ") || "belum ada laporan"}</p>

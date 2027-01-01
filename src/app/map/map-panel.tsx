@@ -31,10 +31,11 @@ function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number) {
   return 6371 * 2 * Math.asin(Math.sqrt(h));
 }
 
-const SHORTCUTS: { label: string; href?: string; note?: string }[] = [
-  { label: "Stasiun dekat" },
-  { label: "Sarana", href: "/database" },
-  { label: "Galeri", note: "Segera" },
+const ICON = "h-6 w-6 fill-none stroke-current stroke-[1.7]";
+const SHORTCUTS: { label: string; href?: string; note?: string; icon: React.ReactNode }[] = [
+  { label: "Stasiun dekat", icon: <svg viewBox="0 0 24 24" className={ICON} strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-6-5.6-6-10a6 6 0 1 1 12 0c0 4.4-6 10-6 10z" /><circle cx="12" cy="11" r="2.2" /></svg> },
+  { label: "Sarana", href: "/database", icon: <svg viewBox="0 0 24 24" className={ICON} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="3.5" width="14" height="12.5" rx="3" /><path d="M5 10h14M9 19.5l-2 1.5M15 19.5l2 1.5" /><circle cx="9" cy="13" r=".6" /><circle cx="15" cy="13" r=".6" /></svg> },
+  { label: "Galeri", href: "/galeri", icon: <svg viewBox="0 0 24 24" className={ICON} strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5" /></svg> },
 ];
 
 export function MapPanel({ phase, stations, onSelect, sim, actions }: Props) {
@@ -84,7 +85,7 @@ export function MapPanel({ phase, stations, onSelect, sim, actions }: Props) {
   const tabBtn = (key: "train" | "station", label: string) => (
     <button
       type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-      className={`flex-1 rounded-full px-3 py-1.5 text-sm font-medium ${tab === key ? "bg-white text-zinc-900" : "text-zinc-300"}`}
+      className={`flex-1 rounded-full px-3 py-1.5 text-sm font-medium ${tab === key ? "bg-signal text-zinc-900" : "text-zinc-300"}`}
     >
       {label}
     </button>
@@ -113,7 +114,7 @@ export function MapPanel({ phase, stations, onSelect, sim, actions }: Props) {
               const inner = (
                 <>
                   <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-800 text-lg">
-                    {s.label.slice(0, 1)}
+                    {s.icon}
                   </span>
                   <span className="mt-1 block leading-tight">{s.label}</span>
                   {s.note && <span className="block text-[10px] text-zinc-500">{s.note}</span>}
@@ -133,7 +134,7 @@ export function MapPanel({ phase, stations, onSelect, sim, actions }: Props) {
             })}
           </ul>
 
-          <div className="min-h-0 flex-1 overflow-auto text-sm">
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden break-words text-sm">
             {tab === "train" ? (
               <TrainTab sim={sim} actions={actions} />
             ) : (

@@ -151,7 +151,7 @@ const Row = memo(function Row({ k, selected, status, title, route, select, focus
       <button type="button" onClick={() => { select(k); focus(k); }}
         className={`w-full rounded-lg px-3 py-2 text-left ${selected ? "bg-zinc-700 ring-1 ring-blue-500" : "bg-zinc-800"}`}>
         <span className="flex items-center justify-between gap-2">
-          <span className="font-medium">{title}</span>
+          <span className="min-w-0 break-words font-medium">{title}</span>
           <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${BADGE[status]}`}>{STATUS_LABEL[status]}</span>
         </span>
         <span className="block text-xs text-zinc-400">{route}</span>
