@@ -34,18 +34,39 @@ export function WaAdmin() {
     setMsg(c.length ? null : { ok: false, text: "Tidak ada baris dengan nomor KA + nomor lokomotif (mis. “KA 7 … CC 206 13 29 SLO”). Kirim contoh teks aslinya agar pola diperluas." });
   }
 
+  async function parseAi() {
+    if (text.trim().length < 5) return;
+    setBusy(true); setMsg(null);
+    const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    try {
+      const res = await fetch("/api/admin/wa/ai-extract", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: text.slice(0, 6000) }) });
+      const j = (await res.json()) as { items?: WaCandidate[]; rejected?: number; error?: string };
+      if (res.ok && j.items) {
+        setCands(j.items.map((x) => ({ ...x, on: true })));
+        setMsg(j.items.length
+          ? { ok: true, text: `AI menemukan ${j.items.length} kandidat${j.rejected ? ` (${j.rejected} dibuang karena tidak cocok dengan teks)` : ""}. Periksa sebelum menyimpan.` }
+          : { ok: false, text: "AI tidak menemukan baris dengan nomor KA + nomor lokomotif." });
+      } else {
+        // cadangan: pengurai biasa
+        const c = parseWaText(text, today).map((x) => ({ ...x, on: true }));
+        setCands(c);
+        setMsg({ ok: c.length > 0, text: `${j.error ?? "AI tidak tersedia."} ${c.length ? `Memakai ekstraksi biasa: ${c.length} kandidat.` : "Ekstraksi biasa juga tidak menemukan kandidat."}` });
+      }
+    } catch { setMsg({ ok: false, text: "Gagal menghubungi AI. Coba “Ekstrak kandidat” (biasa)." }); }
+    setBusy(false);
+  }
+
   async function save() {
     const pick = cands.filter((c) => c.on);
     if (!pick.length) return;
     setBusy(true);
-    const { data: u } = await sb.auth.getUser();
     const rows = pick.map((c) => ({
       train_number: c.trainNumber, observed_on: c.observedOn, sarana_kind: "locomotive", unit_number: c.unit, sarana_class: c.cls, depot: c.depot,
-      note: `Sumber: saluran WhatsApp (diinput admin)${c.position ? ` · posisi terakhir: ${c.position}` : ""}`.slice(0, 300), submitted_by: u.user?.id,
+      note: `Sumber: saluran WhatsApp (diinput admin)${c.position ? ` · posisi terakhir: ${c.position}` : ""}`.slice(0, 300),
     }));
     const { error } = await sb.from("train_sightings").upsert(rows, { onConflict: "submitted_by,train_number,observed_on,unit_number", ignoreDuplicates: true });
     setBusy(false);
-    setMsg(error ? { ok: false, text: "Gagal menyimpan." } : { ok: true, text: `${pick.length} sensus diproses (duplikat dilewati). Komunitas dapat menilai Sesuai/Tidak sesuai di kartu kereta.` });
+    setMsg(error ? { ok: false, text: `Gagal menyimpan: ${error.message}` } : { ok: true, text: `${pick.length} sensus diproses (duplikat dilewati). Komunitas dapat menilai Sesuai/Tidak sesuai di kartu kereta.` });
     if (!error) { setCands([]); if (cur) void closeInbox(cur, "done"); }
   }
 
@@ -67,7 +88,10 @@ export function WaAdmin() {
         </ul>
       </section>
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} className="input-glass font-mono text-xs" placeholder={"Tempel pesan saluran di sini…\n12/03/2026\nKA 7 Argo Bromo Anggrek CC 206 13 29 SLO"} />
-      <div className="flex gap-2"><button className="btn-signal" onClick={parse}>Ekstrak kandidat</button></div>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn-signal" disabled={busy} onClick={() => void parseAi()}>{busy ? "Memproses…" : "Ekstrak dengan AI"}</button>
+        <button className="btn-ghost" disabled={busy} onClick={parse}>Ekstrak biasa</button>
+      </div>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-emerald-900/70" : "bg-red-900/70"}`}>{msg.text}</p>}
       {cands.length > 0 && (
         <div className="glass p-3">
