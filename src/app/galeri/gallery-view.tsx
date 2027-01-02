@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { KIND_LABEL, SARANA_KINDS, photoUrl, type Photo } from "@/lib/gallery";
+import { KIND_LABEL, SARANA_KINDS, locoParts, photoUrl, type Photo } from "@/lib/gallery";
 
 const PAGE = 24;
 
@@ -71,9 +71,10 @@ export function GalleryView() {
           <li key={p.id}>
             <button type="button" onClick={() => setOpen(p)} className="glass glass-hover block w-full overflow-hidden text-left">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photoUrl(p.storage_path)} alt={`${p.sarana_class}${p.unit_number ? ` ${p.unit_number}` : ""}`} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
+              <img src={photoUrl(p.storage_path)} alt={locoParts(p).unit ?? locoParts(p).series} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
               <span className="block p-2.5 text-xs">
-                <span className="block text-sm font-semibold">{p.sarana_class}</span>
+                <span className="block text-sm font-semibold">{locoParts(p).series}</span>
+                {locoParts(p).unit && <span className="block text-sm text-signal">{locoParts(p).unit}</span>}
                 <span className="text-zinc-400">{KIND_LABEL[p.sarana_kind]}{p.livery_text ? ` · ${p.livery_text}` : ""}</span>
                 <span className="block text-zinc-500">Foto: {p.photographer_name}</span>
               </span>
@@ -88,8 +89,8 @@ export function GalleryView() {
           <div className="glass glass-strong max-h-full w-full max-w-3xl overflow-auto p-3" onClick={(e) => e.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photoUrl(open.storage_path)} alt={open.sarana_class} className="max-h-[70vh] w-full rounded-lg object-contain" />
-            <p className="mt-2 font-semibold">{open.sarana_class} <span className="font-normal text-zinc-400">· {KIND_LABEL[open.sarana_kind]}</span></p>
-            <p className="text-sm text-zinc-400">{[open.sarana_class, open.depot && `depo ${open.depot}`, open.livery_text && `livery ${open.livery_text}`, open.taken_on].filter(Boolean).join(" · ")}</p>
+            <p className="mt-2 font-semibold">{locoParts(open).unit ?? locoParts(open).series} <span className="font-normal text-zinc-400">· {KIND_LABEL[open.sarana_kind]}</span></p>
+            <p className="text-sm text-zinc-400">{[locoParts(open).series, open.depot && `depo ${open.depot}`, open.livery_text && `livery ${open.livery_text}`, open.taken_on].filter(Boolean).join(" · ")}</p>
             {open.caption && <p className="mt-1 text-sm">{open.caption}</p>}
             <p className="mt-1 text-sm text-signal">Fotografer: {open.photographer_name}</p>
             <button className="btn-ghost mt-2" onClick={() => setOpen(null)}>Tutup</button>

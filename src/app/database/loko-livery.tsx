@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { photoUrl } from "@/lib/gallery";
+import { locoParts, photoUrl } from "@/lib/gallery";
 
 type Row = { id: string; sarana_class: string; unit_number: string | null; livery_id: string | null; livery_text: string | null; storage_path: string; photographer_name: string; caption: string | null };
 type Livery = { id: string; name: string; description: string | null };
@@ -28,7 +28,7 @@ export function LokoLivery() {
       ]);
       if (!live) return;
       if (a.error || b.error) setErr("Gagal memuat data lokomotif.");
-      setRows((a.data ?? []) as Row[]); setLiveries((b.data ?? []) as Livery[]); setLoading(false);
+      setRows(((a.data ?? []) as Row[]).map((r) => { const lp = locoParts({ sarana_kind: "locomotive", sarana_class: r.sarana_class, unit_number: r.unit_number }); return { ...r, sarana_class: lp.series, unit_number: lp.unit }; })); setLiveries((b.data ?? []) as Livery[]); setLoading(false);
     })();
     return () => { live = false; };
   }, [sb]);
@@ -49,7 +49,7 @@ export function LokoLivery() {
   const field = "rounded-md border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700";
   return (
     <div className="flex flex-col gap-5">
-      <input className={`${field} w-full`} placeholder="Cari seri atau livery…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className={`${field} w-full`} placeholder="Cari seri, nomor lokomotif, atau livery…" value={q} onChange={(e) => setQ(e.target.value)} />
       {liveries.length > 0 && (
         <p className="text-xs text-zinc-400">Livery terdaftar: {liveries.map((l) => l.name).join(" · ")}</p>
       )}
@@ -67,7 +67,7 @@ export function LokoLivery() {
                     <img src={photoUrl(p.storage_path)} alt={`${cls} ${lv}`} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
                     <span className="block px-2.5 py-2">
                       <span className="block truncate text-sm font-medium">{lv}</span>
-                      <span className="block truncate text-xs text-zinc-400">{p.unit_number ?? cls}{list.length > 1 ? ` · ${list.length} foto` : ""}</span>
+                      <span className="block truncate text-xs text-zinc-400">{[...new Set(list.map((x) => x.unit_number).filter(Boolean))].join(", ") || cls}{list.length > 1 ? ` · ${list.length} foto` : ""}</span>
                     </span>
                   </button>
                 </li>
