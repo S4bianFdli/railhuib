@@ -52,8 +52,11 @@ export function UploadForm({ trusted }: { trusted: boolean }) {
       const path = `${u.user.id}/${crypto.randomUUID()}.webp`;
       const up = await sb.storage.from("gallery-photos").upload(path, blob, { contentType: "image/webp" });
       if (up.error) throw new Error("Unggah gagal (izin atau ukuran).");
+      // lokomotif: bila yang diisi NOMOR LENGKAP (mis. CC 201 83 34), simpan sebagai foto unit dengan seri "CC 201"
+      const raw = cls.trim().replace(/\s+/g, " ");
+      const full = isLoco ? raw.match(/^([A-Za-z]+)\s*(\d{3})\s+\d.*$/) : null;
       const ins = await sb.from("gallery_photos").insert({
-        sarana_kind: kind, sarana_class: cls.trim(),
+        sarana_kind: kind, sarana_class: full ? `${full[1].toUpperCase()} ${full[2]}` : raw, unit_number: full ? raw.toUpperCase() : null,
         livery_id: isLoco && livery ? livery : null, livery_text: isLoco && livery ? (liveries.find((l) => l.id === livery)?.name ?? null) : null, photographer_name: photog.trim(),
         storage_path: path, uploaded_by: u.user.id, status: "published",
       });
@@ -77,8 +80,8 @@ export function UploadForm({ trusted }: { trusted: boolean }) {
           <option value="other">Sarana</option>
         </select>
       </label>
-      <label className={L}>{isLoco ? "Seri lokomotif *" : "Nama sarana *"}
-        <input value={cls} onChange={(e) => setCls(e.target.value)} maxLength={60} className="input-glass" placeholder={isLoco ? "CC 206" : "KRDI Jenggala"} />
+      <label className={L}>{isLoco ? "Seri atau nomor lokomotif *" : "Nama sarana *"}
+        <input value={cls} onChange={(e) => setCls(e.target.value)} maxLength={60} className="input-glass" placeholder={isLoco ? "CC 206 (seri) atau CC 206 13 29 (unit)" : "KRDI Jenggala"} />
       </label>
       {isLoco && liveries.length > 0 && (
         <label className={L}>Livery (pilih bila berlivery khusus)
