@@ -108,7 +108,7 @@ export class SimController {
   private detail: SimStatus["selectedDetail"] = null;
   private icons = new Map<string, string>();
   private saranaText = new Map<string, string>();
-  private saranaInfo = new Map<string, { unit: string; series: string | null; livery: string | null; scope: string | null; kind: string }>();
+  private saranaInfo = new Map<string, { unit: string; series: string | null; livery: string | null; scope: string | null; kind: string; rule?: boolean }>();
   private tripStatus = new Map<string, { kind: string; minutes: number; note: string | null; date: string }>();
   private saranaPhoto = new Map<string, { url: string; credit: string | null }>();
   private iconVer = 0;
@@ -122,10 +122,10 @@ export class SimController {
       const res = await fetch(fresh ? `/api/sightings/summary?t=${Date.now()}` : "/api/sightings/summary", fresh ? { cache: "no-store" } : undefined);
       if (!res.ok) return;
       const { data } = (await res.json()) as { data: { train_number: string; sarana_kind: string; sarana_class: string | null; unit_number: string; livery_text: string | null; photo_path?: string | null; photo_credit?: string | null; photo_scope?: string | null }[] | null };
-      const m = new Map<string, string>(), tx = new Map<string, string>(), inf = new Map<string, { unit: string; series: string | null; livery: string | null; scope: string | null; kind: string }>(), ph = new Map<string, { url: string; credit: string | null }>();
+      const m = new Map<string, string>(), tx = new Map<string, string>(), inf = new Map<string, { unit: string; series: string | null; livery: string | null; scope: string | null; kind: string; rule?: boolean }>(), ph = new Map<string, { url: string; credit: string | null }>();
       for (const r of data ?? []) {
-        tx.set(r.train_number, `${r.unit_number}${r.livery_text ? ` · livery ${r.livery_text}` : ""} (penilaian komunitas)`);
-        inf.set(r.train_number, { unit: r.unit_number, series: r.sarana_class, livery: r.livery_text, scope: r.photo_scope ?? null, kind: r.sarana_kind });
+        tx.set(r.train_number, `${r.unit_number}${r.livery_text ? ` · livery ${r.livery_text}` : ""} (${r.photo_scope === "rule" ? "sarana standar KA" : "penilaian komunitas"})`);
+        inf.set(r.train_number, { unit: r.unit_number, series: r.sarana_class, livery: r.livery_text, scope: r.photo_scope ?? null, kind: r.sarana_kind, rule: r.photo_scope === "rule" });
         if (!r.photo_path) continue; // tanpa foto -> ikon kereta biasa
         const url = r.photo_path.startsWith("/") ? r.photo_path : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery-photos/${r.photo_path}`;
         ph.set(r.train_number, { url, credit: r.photo_credit ?? null });
@@ -422,7 +422,7 @@ export class SimController {
       box.append(g); return box;
     };
     // foto: unit / livery khusus / livery biasa, atau penanda kosong bila belum ada foto
-    const scopeLabel = sar?.scope === "unit" ? "Foto unit" : sar?.scope === "livery" ? "Foto livery khusus" : sar?.scope === "standard" ? "Foto livery biasa" : "Foto";
+    const scopeLabel = sar?.scope === "rule" ? "Foto sarana" : sar?.scope === "unit" ? "Foto unit" : sar?.scope === "livery" ? "Foto livery khusus" : sar?.scope === "standard" ? "Foto livery biasa" : "Foto";
     const ph = el("div", "position:relative;height:120px;background:#0f172a;border-radius:14px 14px 0 0;overflow:hidden");
     if (sp) {
       const im = el("img", "width:100%;height:100%;object-fit:cover;display:block") as HTMLImageElement;
@@ -438,14 +438,14 @@ export class SimController {
     head.append(el("div", "font-size:13px;color:#93c5fd;margin-top:2px", sar ? `KA ${it.trip.trainNumber}${it.trip.trainName ? ` · ${it.trip.trainName}` : ""}` : it.trip.trainName ?? it.trip.category ?? ""));
     const chips = el("div", "display:flex;flex-wrap:wrap;gap:5px;margin-top:6px");
     const chip = (t: string, c: string) => chips.append(el("span", `font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid ${c};color:${c}`, t));
-    if (sar?.series) chip(sar.series, "#60a5fa");
-    if (sar) chip(sar.livery ? `Livery ${sar.livery}` : "Livery biasa", sar.livery ? "#fbbf24" : "#94a3b8");
-    chip(sar ? "Penilaian komunitas" : "Tanpa sensus", sar ? "#34d399" : "#64748b");
+    if (sar?.series && sar.kind === "locomotive") chip(sar.series, "#60a5fa");
+    if (sar && sar.kind === "locomotive") chip(sar.livery ? `Livery ${sar.livery}` : "Livery biasa", sar.livery ? "#fbbf24" : "#94a3b8");
+    chip(sar ? (sar.rule ? "Sarana standar KA" : "Penilaian komunitas") : "Tanpa sensus", sar ? (sar.rule ? "#60a5fa" : "#34d399") : "#64748b");
     head.append(chips); body.append(head);
     if (stt) body.append(el("div", "margin:8px 10px 0;padding:6px 10px;border-radius:10px;background:rgba(120,53,15,.6);color:#fde68a;font-size:11.5px", `${stt.kind === "cancelled" ? "Dibatalkan" : stt.kind === "delayed" ? `Terlambat ${stt.minutes} menit` : `Lebih awal ${stt.minutes} menit`}${stt.note ? ` (${stt.note})` : ""} — jam stasiun tertera masih menurut jadwal asli`));
-    if (sar) body.append(section("Identitas Sarana", [
-      ["Nomor sarana", sar.unit], ["Seri", sar.series ?? "—"], ["Jenis", sar.kind === "locomotive" ? "Lokomotif" : "Sarana"], ["Livery", sar.livery ?? "Biasa (standar)"],
-    ]));
+    if (sar) body.append(section("Identitas Sarana", sar.kind === "locomotive"
+      ? [["Nomor sarana", sar.unit], ["Seri", sar.series ?? "—"], ["Jenis", "Lokomotif"], ["Livery", sar.livery ?? "Biasa (standar)"]]
+      : [["Nama sarana", sar.unit], ["Jenis", sar.kind === "krl" ? "KRL" : "Sarana"]]));
     body.append(section("Informasi Perjalanan", [
       ["Kereta", `KA ${it.trip.trainNumber}${it.trip.trainName ? ` · ${it.trip.trainName}` : ""}`],
       ["Rute", `${lab(S[it.info.origin])} – ${lab(S[it.info.destination])}`],
