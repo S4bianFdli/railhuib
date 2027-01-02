@@ -27,7 +27,7 @@ export function SaranaPhotos() {
       setLoading(true); setErr(null);
       let query = sb.from("gallery_photos")
         .select("id, sarana_kind, sarana_class, unit_number, depot, livery_text, caption, photographer_name, storage_path, taken_on, status, created_at")
-        .eq("status", "published").eq("sarana_kind", "other").order("sarana_class").order("created_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE);
+        .eq("status", "published").neq("sarana_kind", "locomotive").order("sarana_class").order("created_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE);
       if (qa) { const s = qa.replace(/[%,()]/g, " "); query = query.or(`sarana_class.ilike.%${s}%,unit_number.ilike.%${s}%,livery_text.ilike.%${s}%`); }
       const { data, error } = await query;
       if (!live) return;

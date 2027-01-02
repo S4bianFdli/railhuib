@@ -108,29 +108,31 @@ export class SimController {
   private detail: SimStatus["selectedDetail"] = null;
   private icons = new Map<string, string>();
   private saranaText = new Map<string, string>();
+  private saranaInfo = new Map<string, { unit: string; series: string | null; livery: string | null; scope: string | null; kind: string }>();
   private tripStatus = new Map<string, { kind: string; minutes: number; note: string | null; date: string }>();
   private saranaPhoto = new Map<string, { url: string; credit: string | null }>();
   private iconVer = 0;
   private onSarana = () => { void this.loadSarana(true); };
   private sarTimer: ReturnType<typeof setInterval> | null = null;
 
-  /** Ikon per nomor KA: foto unit > foto standar seri > ikon kereta biasa. Kredit foto ikut ditampilkan di kartu kereta. */
+  /** Ikon per nomor KA (4 langkah, dihitung di database): sensus → unit terdaftar berlivery khusus? → ya: foto livery itu; tidak: foto livery biasa → tanpa foto: ikon kereta biasa. Kredit foto ikut ditampilkan di kartu kereta. */
   async loadSarana(fresh = false) {
     try {
       // fresh: lewati cache CDN/peramban (dipakai segera setelah pengguna mengirim sensus/suara)
       const res = await fetch(fresh ? `/api/sightings/summary?t=${Date.now()}` : "/api/sightings/summary", fresh ? { cache: "no-store" } : undefined);
       if (!res.ok) return;
-      const { data } = (await res.json()) as { data: { train_number: string; sarana_kind: string; sarana_class: string | null; unit_number: string; livery_text: string | null; photo_path?: string | null; photo_credit?: string | null }[] | null };
-      const m = new Map<string, string>(), tx = new Map<string, string>(), ph = new Map<string, { url: string; credit: string | null }>();
+      const { data } = (await res.json()) as { data: { train_number: string; sarana_kind: string; sarana_class: string | null; unit_number: string; livery_text: string | null; photo_path?: string | null; photo_credit?: string | null; photo_scope?: string | null }[] | null };
+      const m = new Map<string, string>(), tx = new Map<string, string>(), inf = new Map<string, { unit: string; series: string | null; livery: string | null; scope: string | null; kind: string }>(), ph = new Map<string, { url: string; credit: string | null }>();
       for (const r of data ?? []) {
         tx.set(r.train_number, `${r.unit_number}${r.livery_text ? ` · livery ${r.livery_text}` : ""} (penilaian komunitas)`);
+        inf.set(r.train_number, { unit: r.unit_number, series: r.sarana_class, livery: r.livery_text, scope: r.photo_scope ?? null, kind: r.sarana_kind });
         if (!r.photo_path) continue; // tanpa foto -> ikon kereta biasa
         const url = r.photo_path.startsWith("/") ? r.photo_path : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery-photos/${r.photo_path}`;
         ph.set(r.train_number, { url, credit: r.photo_credit ?? null });
         const pid = `photo-${r.photo_path}`;
         if (await ensurePhotoIcon(this.map, pid, url)) m.set(r.train_number, pid);
       }
-      this.icons = m; this.saranaText = tx; this.saranaPhoto = ph; this.iconVer++;
+      this.icons = m; this.saranaText = tx; this.saranaInfo = inf; this.saranaPhoto = ph; this.iconVer++;
     } catch { /* ikon standar tetap dipakai */ }
   }
 
@@ -216,7 +218,7 @@ export class SimController {
       id: "sim-trains-dot", type: "symbol", source: "sim-trains",
       layout: {
         "icon-image": ["case", ["==", ["get", "sel"], 1], "icon-train-sel", ["!=", ["get", "ico"], ""], ["get", "ico"], "icon-train"],
-        "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 0.85, 16, 1.1],
+        "icon-size": 1, // ukuran tetap: tidak mengecil/membesar mengikuti zoom
         "icon-allow-overlap": true, "icon-ignore-placement": true,
       },
     });
@@ -398,55 +400,62 @@ export class SimController {
     const hm = (v: number | null) => (v === null ? "—" : `${String(Math.floor(v / 3600) % 24).padStart(2, "0")}:${String(Math.floor((v % 3600) / 60)).padStart(2, "0")}`);
     if (!this.popup) {
       const body = document.createElement("div");
-      body.style.cssText = "font:12px/1.45 system-ui,sans-serif;color:#111;min-width:210px;max-width:260px";
+      body.style.cssText = "font:12px/1.45 system-ui,sans-serif;color:#e5e7eb;width:300px;max-width:84vw";
       this.popupBody = body;
-      this.popup = new maplibregl.Popup({ offset: 18, closeOnClick: false, maxWidth: "280px" }).setLngLat(pos).setDOMContent(body).addTo(this.map);
+      this.popup = new maplibregl.Popup({ offset: 18, closeOnClick: false, maxWidth: "320px", className: "rh-popup" }).setLngLat(pos).setDOMContent(body).addTo(this.map);
       this.popup.on("close", () => { if (this.popup) { this.popup = null; this.popupBody = null; if (this.selected) { this.selected = null; this.drawRoute(); this.tick(); } } });
     } else this.popup.setLngLat(pos);
-    const body = this.popupBody!;
-    const rows: [string, string][] = [
-      ["Rute", `${lab(S[info.origin])} – ${lab(S[info.destination])}`],
-      ["Kecepatan", info.status === "at_station" ? "0 km/jam (berhenti di stasiun)" : this.detail.speedKmh !== null ? `± ${this.detail.speedKmh} km/jam (perkiraan dari jadwal)` : "—"],
-      ["Stasiun berikutnya", nx ? `${lab(nx)} · ${hm(nextT)}` : "—"],
-      ["Sarana", this.saranaText.get(it.trip.trainNumber) ?? "Belum ada sensus (isi di kartu kereta)"],
-    ];
+    const sar = this.saranaInfo.get(it.trip.trainNumber);
     const stt = this.statusOf(it);
-    if (stt) rows.unshift(["Status", `${stt.kind === "cancelled" ? "Dibatalkan" : stt.kind === "delayed" ? `Terlambat ${stt.minutes} menit` : `Lebih awal ${stt.minutes} menit`}${stt.note ? ` (${stt.note})` : ""} — jam stasiun tertera masih menurut jadwal asli`]);
     const sp = this.saranaPhoto.get(it.trip.trainNumber);
-    const sig = `${it.key}|${sp?.url ?? ""}|${sp?.credit ?? ""}|` + rows.map((r) => r[1]).join("|");
+    const sig = `${it.key}|${sp?.url ?? ""}|${sp?.credit ?? ""}|${sar ? JSON.stringify(sar) : ""}|${stt ? `${stt.kind}${stt.minutes}${stt.note ?? ""}` : ""}|${nx ? lab(nx) : ""}${hm(nextT)}|${this.detail.speedKmh ?? ""}|${it.info.status}`;
+    const body = this.popupBody!;
     if (body.dataset.sig === sig) return;
     body.dataset.sig = sig;
     body.replaceChildren();
-    const h = document.createElement("strong");
-    h.style.cssText = "display:block;font-size:14px";
-    h.textContent = `KA ${it.trip.trainNumber}${it.trip.trainName ? ` · ${it.trip.trainName}` : ""}`;
-    body.append(h);
-    if (it.trip.category) { const c = document.createElement("div"); c.style.color = "#555"; c.textContent = it.trip.category; body.append(c); }
-    for (const [k, v] of rows) {
-      const d = document.createElement("div");
-      const b = document.createElement("b"); b.textContent = `${k}: `;
-      d.append(b, document.createTextNode(v));
-      body.append(d);
-    }
+    const el = (tag: string, css: string, text?: string) => { const e = document.createElement(tag); e.style.cssText = css; if (text !== undefined) e.textContent = text; return e; };
+    const section = (title: string, rows: [string, string][]) => {
+      const box = el("div", "margin:8px 10px 0;padding:8px 10px;border:1px solid rgba(148,163,184,.25);border-radius:12px;background:rgba(15,23,42,.6)");
+      box.append(el("div", "font-weight:700;font-size:12px;margin-bottom:4px;color:#e2e8f0", title));
+      const g = el("div", "display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px");
+      for (const [k, v] of rows) { g.append(el("span", "color:#94a3b8", k), el("span", "color:#f1f5f9;font-weight:600;overflow-wrap:anywhere", v)); }
+      box.append(g); return box;
+    };
+    // foto: unit / livery khusus / livery biasa, atau penanda kosong bila belum ada foto
+    const scopeLabel = sar?.scope === "unit" ? "Foto unit" : sar?.scope === "livery" ? "Foto livery khusus" : sar?.scope === "standard" ? "Foto livery biasa" : "Foto";
+    const ph = el("div", "position:relative;height:120px;background:#0f172a;border-radius:14px 14px 0 0;overflow:hidden");
     if (sp) {
-      const fig = document.createElement("figure");
-      fig.style.cssText = "margin:6px 0 0 auto;width:112px;text-align:right";
-      const im = document.createElement("img");
+      const im = el("img", "width:100%;height:100%;object-fit:cover;display:block") as HTMLImageElement;
       im.src = sp.url; im.alt = "Foto sarana"; im.loading = "lazy";
-      im.style.cssText = "width:112px;height:72px;object-fit:cover;border-radius:6px;display:block";
-      const cap = document.createElement("figcaption");
-      cap.style.cssText = "font-size:10px;color:#777;margin-top:2px";
-      cap.textContent = sp.credit ? `Foto: ${sp.credit}` : "Foto: kontributor RailHub";
-      fig.append(im, cap); body.append(fig);
+      ph.append(im);
+      ph.append(el("span", "position:absolute;left:8px;bottom:8px;background:rgba(2,6,23,.75);color:#f1f5f9;font-size:10px;padding:2px 8px;border-radius:999px", `${scopeLabel} · ${sp.credit ?? "kontributor RailHub"}`));
+    } else {
+      ph.append(el("div", "height:100%;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:11px", sar ? "Belum ada foto untuk seri/livery ini" : "Belum ada sensus sarana"));
     }
-    const lk = document.createElement("a");
-    lk.href = `/kereta/${encodeURIComponent(it.trip.trainNumber)}`; lk.textContent = "Jadwal lengkap & ikuti kereta →";
-    lk.style.cssText = "display:block;margin-top:6px;color:#1d4ed8;font-weight:600";
+    body.append(ph);
+    const head = el("div", "padding:10px 12px 0");
+    head.append(el("div", "font-size:20px;font-weight:800;line-height:1.15;color:#fff", sar ? sar.unit : `KA ${it.trip.trainNumber}`));
+    head.append(el("div", "font-size:13px;color:#93c5fd;margin-top:2px", sar ? `KA ${it.trip.trainNumber}${it.trip.trainName ? ` · ${it.trip.trainName}` : ""}` : it.trip.trainName ?? it.trip.category ?? ""));
+    const chips = el("div", "display:flex;flex-wrap:wrap;gap:5px;margin-top:6px");
+    const chip = (t: string, c: string) => chips.append(el("span", `font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid ${c};color:${c}`, t));
+    if (sar?.series) chip(sar.series, "#60a5fa");
+    if (sar) chip(sar.livery ? `Livery ${sar.livery}` : "Livery biasa", sar.livery ? "#fbbf24" : "#94a3b8");
+    chip(sar ? "Penilaian komunitas" : "Tanpa sensus", sar ? "#34d399" : "#64748b");
+    head.append(chips); body.append(head);
+    if (stt) body.append(el("div", "margin:8px 10px 0;padding:6px 10px;border-radius:10px;background:rgba(120,53,15,.6);color:#fde68a;font-size:11.5px", `${stt.kind === "cancelled" ? "Dibatalkan" : stt.kind === "delayed" ? `Terlambat ${stt.minutes} menit` : `Lebih awal ${stt.minutes} menit`}${stt.note ? ` (${stt.note})` : ""} — jam stasiun tertera masih menurut jadwal asli`));
+    if (sar) body.append(section("Identitas Sarana", [
+      ["Nomor sarana", sar.unit], ["Seri", sar.series ?? "—"], ["Jenis", sar.kind === "locomotive" ? "Lokomotif" : "Sarana"], ["Livery", sar.livery ?? "Biasa (standar)"],
+    ]));
+    body.append(section("Informasi Perjalanan", [
+      ["Kereta", `KA ${it.trip.trainNumber}${it.trip.trainName ? ` · ${it.trip.trainName}` : ""}`],
+      ["Rute", `${lab(S[it.info.origin])} – ${lab(S[it.info.destination])}`],
+      ["Berikutnya", nx ? `${lab(nx)} · ${hm(nextT)}` : "—"],
+      ["Kecepatan", it.info.status === "at_station" ? "0 km/jam (berhenti)" : this.detail.speedKmh !== null ? `± ${this.detail.speedKmh} km/jam (perkiraan jadwal)` : "—"],
+    ]));
+    const lk = el("a", "display:block;margin:8px 10px 0;padding:7px 10px;border-radius:10px;background:#fbbf24;color:#111827;font-weight:700;text-align:center;font-size:12px;text-decoration:none", "Jadwal lengkap & ikuti kereta →") as HTMLAnchorElement;
+    lk.href = `/kereta/${encodeURIComponent(it.trip.trainNumber)}`;
     body.append(lk);
-    const n = document.createElement("div");
-    n.style.cssText = "margin-top:4px;font-size:11px;color:#777";
-    n.textContent = "Posisi & kecepatan dihitung dari jadwal GAPEKA, bukan GPS.";
-    body.append(n);
+    body.append(el("div", "margin:8px 12px 10px;font-size:10.5px;line-height:1.35;color:#94a3b8", "Data sarana berasal dari penilaian komunitas, bukan informasi resmi operator. Posisi dan kecepatan dihitung dari jadwal GAPEKA, bukan GPS."));
   }
 
   private tick() {
