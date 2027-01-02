@@ -36,6 +36,15 @@ export function GaleriAdmin() {
     setMsg(error ? { ok: false, text: "Gagal mengubah status." } : { ok: true, text: `Foto ${status === "published" ? "ditampilkan" : status === "hidden" ? "disembunyikan" : "ditolak"}.` });
     await load();
   }
+  async function editCredit(p: Photo) {
+    const v = window.prompt("Kredit fotografer untuk foto ini:", p.photographer_name);
+    if (v === null) return;
+    const name = v.trim();
+    if (name.length < 2 || name.length > 80) return setMsg({ ok: false, text: "Kredit harus 2–80 karakter." });
+    const { error } = await sb.from("gallery_photos").update({ photographer_name: name }).eq("id", p.id);
+    setMsg(error ? { ok: false, text: "Gagal mengubah kredit foto." } : { ok: true, text: `Kredit foto diubah menjadi “${name}”.` });
+    await load();
+  }
   async function addRule(e: FormEvent) {
     e.preventDefault();
     if (!f.value.trim() || !f.cls.trim()) return setMsg({ ok: false, text: "Nama/nomor KA dan seri wajib." });
@@ -101,10 +110,11 @@ export function GaleriAdmin() {
               <img src={photoUrl(p.storage_path)} alt={p.sarana_class} loading="lazy" className={`aspect-[4/3] w-full object-cover ${p.status !== "published" ? "opacity-40" : ""}`} />
               <div className="p-2">
                 <p className="font-semibold">{p.unit_number ?? p.sarana_class} · {KIND_LABEL[p.sarana_kind]}</p>
-                <p className="text-zinc-400">{p.photographer_name} · {p.status === "pending" ? "MENUNGGU PERSETUJUAN" : p.status}</p>
+                <p className="text-zinc-400">Kredit: {p.photographer_name} · {p.status === "pending" ? "MENUNGGU PERSETUJUAN" : p.status}</p>
                 <div className="mt-1 flex gap-2">
                   {p.status !== "published" && <button className="underline" onClick={() => void moderate(p, "published")}>Tampilkan</button>}
                   {p.status === "published" && <button className="underline" onClick={() => void moderate(p, "hidden")}>Sembunyikan</button>}
+                  <button className="underline" onClick={() => void editCredit(p)}>Ubah kredit</button>
                   {p.status !== "rejected" && <button className="underline text-red-300" onClick={() => void moderate(p, "rejected")}>Tolak</button>}
                   <button className="underline text-red-300" onClick={() => void removePhoto(p)}>Hapus</button>
                 </div>
