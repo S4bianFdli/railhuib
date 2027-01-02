@@ -1,10 +1,51 @@
 "use client";
 
 import { useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/client";
 
 type Side = { osm_id: string; name: string | null; infra_class: string | null; component: number | null; routing: string };
 type Item = { id: string; status: string; distance_m: number; lng: number; lat: number; a: Side; b: Side; review_note: string | null };
 type Result = { status: string; resolution: string; reason: string | null; lengthM: number | null; detourRatio: number | null; network: string | null; alternatives: unknown[] };
+
+type Gap = { match_id: string; from_name: string; to_name: string; cause: string | null; gap_m: number | null; gap_lng: number | null; gap_lat: number | null };
+const CAUSE: Record<string, string> = {
+  DISCONNECTED_COMPONENTS: "Jalur kedua stasiun terputus (kelompok jalur berbeda)",
+  NO_PATH_WITHIN_LIMIT: "Satu jaringan, tetapi rute melewati batas pencarian",
+};
+
+/** Pasangan stasiun GAPEKA yang belum punya rute: ukur celah terdekat antar kelompok jalur. Hanya mengukur; tidak menyambung atau membuat geometri. */
+function GapList() {
+  const [sb] = useState(() => createClient() as unknown as SupabaseClient);
+  const [rows, setRows] = useState<Gap[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function load() {
+    setBusy(true); setErr(null);
+    const { data, error } = await sb.rpc("admin_route_gaps");
+    setBusy(false);
+    if (error) return setErr("Gagal menghitung celah (mungkin butuh beberapa detik; coba lagi).");
+    setRows((data as Gap[] | null) ?? []);
+  }
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-medium">Celah jalur pada pasangan belum tersambung</h2>
+      <p className="text-sm text-zinc-500">Menghitung jarak terdekat antara kelompok jalur yang terputus untuk setiap pasangan stasiun bernilai NO_PATH. Hanya pengukuran: tidak ada jalur yang dibuat atau disambung. Celah baru boleh ditutup bila ada sumber jalur nyata (mis. lewat kandidat tautan di bawah).</p>
+      <div><button className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700" disabled={busy} onClick={() => void load()}>{busy ? "Menghitung…" : "Hitung celah"}</button></div>
+      {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
+      {rows && rows.length === 0 && <p className="text-sm text-zinc-500">Tidak ada pasangan belum tersambung.</p>}
+      <ul className="flex flex-col gap-2">
+        {rows?.map((g) => (
+          <li key={g.match_id} className="rounded-md border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+            <p className="font-medium">{g.from_name} → {g.to_name}</p>
+            <p className="text-zinc-500">{CAUSE[g.cause ?? ""] ?? g.cause ?? "Penyebab tidak tercatat"}</p>
+            <p>{g.gap_m !== null ? <>Celah terdekat ± <strong>{g.gap_m} m</strong>{g.gap_lat !== null && g.gap_lng !== null && <> · <a className="underline" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${g.gap_lat}&mlon=${g.gap_lng}#map=17/${g.gap_lat}/${g.gap_lng}`}>lihat di OSM</a></>}</> : "Tidak ada celah terukur (satu kelompok jalur atau di luar ±9 km)."}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 async function call(url: string, init?: RequestInit) {
   const r = await fetch(url, init);
@@ -46,6 +87,8 @@ export function ConnectivityAdmin() {
   return (
     <div className="flex flex-col gap-10">
       {msg && <p role="status" className="rounded-md bg-zinc-100 px-3 py-2 text-sm dark:bg-zinc-900">{msg}</p>}
+
+      <GapList />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-medium">Kandidat celah</h2>

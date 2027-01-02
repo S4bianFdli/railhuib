@@ -7,7 +7,7 @@ import { VerifiedBadge } from "@/components/verified-badge";
 type Msg = { id: string; author_name: string; author_title: string | null; author_verified: boolean; author_role: string | null; body: string; created_at: string; mine: boolean };
 const hm = (s: string) => new Date(s).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 
-export function DailyChat() {
+export function DailyChat({ canModerate = false }: { canModerate?: boolean }) {
   const [sb] = useState(() => createClient() as unknown as SupabaseClient);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [signedIn, setSignedIn] = useState(false);
@@ -15,6 +15,7 @@ export function DailyChat() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLUListElement>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data } = await sb.rpc("chat_recent_v2", { p_limit: 100 });
@@ -43,6 +44,19 @@ export function DailyChat() {
     setBody(""); stick.current = true; void load();
   }
 
+  async function report(m: Msg) {
+    const reason = window.prompt("Alasan melaporkan pesan ini (mis. spam, SARA, data palsu):", "Melanggar aturan");
+    if (reason === null) return;
+    const { error } = await sb.rpc("chat_report", { p_message_id: m.id, p_reason: reason });
+    setNote(error ? (error.message.length < 80 ? error.message : "Gagal mengirim laporan.") : "Laporan terkirim ke moderator. Terima kasih.");
+  }
+  async function removeMsg(m: Msg) {
+    if (!window.confirm("Hapus pesan ini untuk semua orang?")) return;
+    const { error } = await sb.from("chat_messages").delete().eq("id", m.id);
+    setNote(error ? "Gagal menghapus pesan." : "Pesan dihapus.");
+    void load();
+  }
+
   return (
     <section aria-label="Chat harian" className="glass flex flex-col gap-2 p-3">
       <div className="flex items-baseline justify-between">
@@ -55,6 +69,12 @@ export function DailyChat() {
           <li key={m.id} className={`max-w-[85%] ${m.mine ? "self-end text-right" : "self-start"}`}>
             <p className="text-xs text-zinc-400">{m.author_name}<VerifiedBadge verified={m.author_verified} title={m.author_title} role={m.author_role} /></p>
             <p className={`inline-block max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-1.5 text-left ${m.mine ? "bg-sky-800 text-white" : "bg-zinc-700 text-zinc-100"}`}>{m.body} <span className="ml-1 align-bottom text-[10px] opacity-60">{hm(m.created_at)}</span></p>
+            {signedIn && (!m.mine || canModerate) && (
+              <p className="mt-0.5 flex gap-3 text-[11px] text-zinc-500">
+                {!m.mine && <button type="button" className="underline" onClick={() => void report(m)}>Lapor</button>}
+                {canModerate && <button type="button" className="underline text-red-300" onClick={() => void removeMsg(m)}>Hapus</button>}
+              </p>
+            )}
           </li>
         ))}
       </ul>
@@ -65,6 +85,7 @@ export function DailyChat() {
         </form>
       ) : <p className="text-sm text-zinc-400"><a href="/login" className="text-signal underline">Masuk</a> untuk ikut mengobrol.</p>}
       {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
+      {note && <p role="status" className="text-sm text-emerald-300">{note}</p>}
     </section>
   );
 }

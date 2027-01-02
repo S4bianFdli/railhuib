@@ -1,4 +1,6 @@
 import { SiteNav } from "@/components/site-nav";
+import { Suspense } from "react";
+import { getSession } from "@/lib/auth/rbac";
 import { DailyChat } from "./chat";
 
 export const metadata = { title: "Komunitas Railfans — RailHub" };
@@ -13,8 +15,13 @@ export default function Page() {
           <h1 className="text-3xl font-semibold tracking-tight">Railfans RailHub</h1>
           <p className="text-sm text-zinc-400">Ngobrol langsung dengan sesama railfans. Pesan adalah pendapat anggota, <strong>bukan informasi resmi operator</strong>. Dilarang spam, SARA, dan data palsu.</p>
         </header>
-        <DailyChat />
+        <Suspense fallback={<DailyChat />}><Chat /></Suspense>
       </main>
     </>
   );
+}
+
+async function Chat() {
+  const s = await getSession();
+  return <DailyChat canModerate={s?.role === "admin" || s?.role === "moderator"} />;
 }
